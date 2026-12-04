@@ -488,8 +488,10 @@ private struct AgentsPane: View {
         }
         Card {
             Row(title: L("Permission for Claude Code", "Permiso para Claude Code"),
-                caption: L("Let the agent run search and nothing else: add this rule to the allowed commands in Claude Code.",
-                           "Que el agente pueda ejecutar search y nada más: agrega esta regla a los comandos permitidos de Claude Code.")) {
+                caption: L("Lets the agent run search, and nothing else, without asking each time. It is not a terminal command: "
+                           + "in Claude Code type /permissions and add it under Allow, or put it in \u{201C}permissions\u{201D} › \u{201C}allow\u{201D} in ~/.claude/settings.json.",
+                           "Deja que el agente ejecute search, y nada más, sin preguntar cada vez. No es un comando para la terminal: "
+                           + "en Claude Code escribe /permissions y agrégala en Allow, o ponla en \u{201C}permissions\u{201D} › \u{201C}allow\u{201D} de ~/.claude/settings.json.")) {
                 Button(model.permissionCopied ? PanelCopy.copied : L("Copy", "Copiar")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(permission, forType: .string)
