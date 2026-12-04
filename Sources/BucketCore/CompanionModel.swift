@@ -2,26 +2,26 @@ import Foundation
 
 /// Copy of the companion. One place so the view, the renders and the checks read the same words.
 public enum CompanionCopy {
-    public static func count(_ n: Int) -> String { n <= 0 ? "Empty bucket" : "\(n) in bucket" }
-    public static func pasted(_ n: Int) -> String { "Pasted \(n)" }
-    public static func recopied(_ n: Int) -> String { "Re-copied \(n)" }
-    public static func copied(_ n: Int) -> String { "Copied \(n)" }
+    public static func count(_ n: Int) -> String { n <= 0 ? L("Empty bucket", "Bucket vacío") : L("\(n) in bucket", "\(n) en el bucket") }
+    public static func pasted(_ n: Int) -> String { L("Pasted \(n)", "\(n) pegadas") }
+    public static func recopied(_ n: Int) -> String { L("Re-copied \(n)", "\(n) copiadas otra vez") }
+    public static func copied(_ n: Int) -> String { L("Copied \(n)", "\(n) copiadas") }
     /// "Paste copied text with the bucket": the text you just copied will be pasted with the screenshots (terminal)...
-    public static let textAdded = "Text added"
+    public static var textAdded: String { L("Text added", "Texto añadido") }
     /// ...or after them, in a second paste (browsers and apps cannot take both in one).
-    public static let textAfter = "Text pastes after"
+    public static var textAfter: String { L("Text pastes after", "El texto va después") }
     /// The screenshots were pasted and your text is on the clipboard again.
-    public static let textReady = "Text ready to paste"
-    public static let sentToDesktop = "Sent to Desktop"
-    public static let couldNotSend = "Could not send"
-    public static let captureFailed = "Capture failed"
-    public static let couldNotSave = "Could not save"
-    public static let shortcutTaken = "Shortcut taken"
-    public static let permissionNeeded = "Screen Recording needed"
+    public static var textReady: String { L("Text ready to paste", "Texto listo para pegar") }
+    public static var sentToDesktop: String { L("Sent to Desktop", "Enviada al Escritorio") }
+    public static var couldNotSend: String { L("Could not send", "No se pudo enviar") }
+    public static var captureFailed: String { L("Capture failed", "Falló la captura") }
+    public static var couldNotSave: String { L("Could not save", "No se pudo guardar") }
+    public static var shortcutTaken: String { L("Shortcut taken", "Atajo ocupado") }
+    public static var permissionNeeded: String { L("Screen Recording needed", "Falta Grabación de pantalla") }
     /// Settings were already opened from the pill and the permission is still missing: the switch there belongs to an
     /// older copy of Bucket (a new ad-hoc signature after an upgrade). Removing the entry and reopening Bucket lets macOS ask again (it asks once per process).
-    public static let permissionStale = "Already on? Remove Bucket with \u{2212}, then reopen it"
-    public static let openSettings = "Open Settings…"
+    public static var permissionStale: String { L("Already on? Remove Bucket with \u{2212}, then reopen it", "¿Ya activado? Quita Bucket con \u{2212} y vuelve a abrirlo") }
+    public static var openSettings: String { L("Open Settings…", "Abrir Ajustes…") }
 }
 
 /// What the companion is doing for the user right now. Pure state: no windows, no timers, so the checks can drive it.

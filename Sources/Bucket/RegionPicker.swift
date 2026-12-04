@@ -10,7 +10,7 @@ final class RegionCanvas: NSView {
     /// The live scrim during a recording draws only the dimming: the dashed frame is its own window, above it.
     var showsBorder = true
     var cursor: CGPoint? { didSet { needsDisplay = true } }
-    static let clickHint = "Click for full screen"
+    static var clickHint: String { L("Click for full screen", "Clic para pantalla completa") }
     /// Opaque material stand-in for the capsule (the overlay is a plain window, no blur).
     static let scrimAlpha: CGFloat = 0.28
     static let border: CGFloat = 1.5

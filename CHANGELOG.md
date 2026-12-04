@@ -3,6 +3,29 @@
 All notable changes to Bucket are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **Keep screenshots** (Settings › General, Never by default): 1 week, 10 days, 2 weeks, 3 weeks, 1 month or 1 year.
+  Older captures are deleted from `~/Bucket` for good, with their originals and, for recordings, the video and
+  frames; a little after launch and every 6 hours. What is in the bucket or the last batch stays. Choosing a limit that
+  deletes something right away asks first, with the count. Only files named after a capture id are touched.
+- **Settings › Agents.** Explains the Claude Code skill (search your screenshots by their text) and installs it with
+  one button in `~/.claude/skills/bucket-search`. It also updates or removes it, and copies the narrow permission
+  (`search` only). The app carries the skill, and a check keeps that copy equal to `integrations/`.
+- **Open at login** (Settings › General, off by default). Bucket registers itself as a login item with macOS
+  (ServiceManagement: no helper app, no permission), so it is back after a restart without opening it by hand.
+- **Spanish.** Menus, settings, the panel and the companion follow the macOS language: Spanish or English, English
+  for any other. Bucket can also have its own language in System Settings > General > Language & Region >
+  Applications. Logs, the CLI and the text pasted for an agent (the numbered prompt, the recording note) stay in English.
+- **Settings window.** The switches that lived at the bottom of the menu (paste format, capture shortcut, recording
+  limit, reading text, copied text, following the cursor) moved to their own window: **Settings…** in the menu
+  or the gear in the panel. A sidebar splits them into General, Capture, Paste and Recording; Shortcuts lists every
+  global shortcut and says which one another app holds. The menu keeps the actions.
+
+### Changed
+- The paste animation is quicker: the bucket pours, says "Pasted N" and is gone in 1.6 s instead of 2.3 s.
+
 ## [0.5.1] - 2026-11-19
 
 ### Added

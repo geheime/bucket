@@ -22,6 +22,10 @@ func check(_ name: String, _ condition: @autoclosure () -> Bool) {
     if condition() { passed += 1; print("PASS  \(name)") } else { failed += 1; print("FAIL  \(name)") }
 }
 
+// The checks read the English words, whatever language this Mac uses; the Bucket binaries they launch inherit it.
+setenv("BUCKET_LANG", "en", 1)
+Language.current = .en
+
 func tempDir() -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("bucket-checks-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -1147,15 +1151,15 @@ do {
     check("motion: settle 1500, flash hold 700, smoothing .5, hysteresis 24, offset 18",
           M.Behavior.settleAfter == 1500 && M.Behavior.flashHold == 700 && M.Behavior.followSmoothing == 0.5
           && M.Behavior.edgeHysteresis == 24 && M.Behavior.cursorOffset == 18)
-    check("motion: text off 0/120, slide to center 200/200 outQuart, tilt 400/220 45° toward the cursor about the glyph's bottom-center, pour 620/160 stagger 115 (top first)",
-          M.Release.textOff == .init(0, 120, .linear) && M.Release.slide == .init(200, 200, .outQuart)
-          && M.Release.tilt == .init(400, 220, .inOutQuart) && M.Release.tiltDegrees == 45 && M.Release.tiltAnchor == (0.5, 0.9)
-          && M.Release.pour(0) == .init(620, 160, .outStrong) && M.Release.pour(1).start == 735 && M.Release.pour(2).start == 850)
-    check("motion: untilt 1040/240, slide home 1160/200 with the words 1160/160, relief 1280/300",
-          M.Release.untilt == .init(1040, 240, .inOutQuart) && M.Release.slideBack == .init(1160, 200, .outQuart)
-          && M.Release.textBack == .init(1160, 160, .linear) && M.Release.relief == .init(1280, 300, .outStrong))
-    check("motion: the pill reads \"Pasted N\" 900 ms and leaves in place 200 inOutQuart to .92 (no flight), relief rises 3, stripes shrink to .4",
-          M.Release.pastedHold == 900 && M.Release.exit == .init(2060, 200, .inOutQuart) && M.Release.exitScale == 0.92
+    check("motion: text off 0/100, slide to center 150/150 outQuart, tilt 300/170 45° toward the cursor about the glyph's bottom-center, pour 470/130 stagger 85 (top first)",
+          M.Release.textOff == .init(0, 100, .linear) && M.Release.slide == .init(150, 150, .outQuart)
+          && M.Release.tilt == .init(300, 170, .inOutQuart) && M.Release.tiltDegrees == 45 && M.Release.tiltAnchor == (0.5, 0.9)
+          && M.Release.pour(0) == .init(470, 130, .outStrong) && M.Release.pour(1).start == 555 && M.Release.pour(2).start == 640)
+    check("motion: untilt 800/190, slide home 890/160 with the words 890/130, relief 990/240",
+          M.Release.untilt == .init(800, 190, .inOutQuart) && M.Release.slideBack == .init(890, 160, .outQuart)
+          && M.Release.textBack == .init(890, 130, .linear) && M.Release.relief == .init(990, 240, .outStrong))
+    check("motion: the pill reads \"Pasted N\" 550 ms and leaves in place 160 inOutQuart to .92 (no flight), relief rises 3, stripes shrink to .4",
+          M.Release.pastedHold == 550 && M.Release.exit == .init(1440, 160, .inOutQuart) && M.Release.exitScale == 0.92
           && M.Release.reliefRise == 3 && M.Release.pourScaleY == 0.4)
     check("motion: keycaps 1150 total · enter 138 · press 150/150 → .92 · exit 966/184",
           M.Keycaps.total == 1150 && M.Keycaps.enter == .init(0, 138, .outStrong) && M.Keycaps.press == .init(150, 150, .outQuart)
@@ -2531,6 +2535,126 @@ do {
     check("gate: what the user copied meanwhile stays", pb.string(forType: .string) == "mine")
     pb.releaseGlobally()
     try? FileManager.default.removeItem(at: root)
+}
+
+// MARK: Retention
+
+do {
+    let root = tempDir()
+    let lib = Library(root: root, create: true)
+    let fm = FileManager.default
+    let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+    let now = f.date(from: "2026-12-04_12-00-00")!
+    func id(_ daysAgo: Double, _ suffix: String) -> String { f.string(from: now.addingTimeInterval(-daysAgo * 86_400)) + "_" + suffix }
+    func put(_ rel: String) {
+        let url = root.appendingPathComponent(rel)
+        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("x".utf8).write(to: url)
+    }
+    func exists(_ rel: String) -> Bool { fm.fileExists(atPath: root.appendingPathComponent(rel).path) }
+    func day(_ i: String) -> String { String(i.prefix(10)) }
+
+    let old = id(20, "aaaa"), fresh = id(2, "bbbb"), rec = id(40, "cccc"), inBucket = id(30, "dddd"), edge = id(9.9, "eeee")
+    for i in [old, fresh, inBucket, edge] {
+        put("\(day(i))/\(i).png"); put("\(day(i))/\(i).json"); put("originals/\(day(i))/\(i).png")
+    }
+    put("\(day(rec))/\(rec).mov"); put("\(day(rec))/\(rec).json"); put("\(day(rec))/\(rec)/\(rec)_t001.0s.png")
+    put("originals/\(day(rec))/\(rec)/\(rec)_t001.0s.png")
+    put("\(day(old))/notes.txt")                        // not Bucket's: stays, and keeps its day folder
+    put("\(day(old))/\(old)-copy.png")                  // an id followed by something else: not Bucket's either
+    let outside = tempDir().appendingPathComponent("target.png")
+    try? Data("keep".utf8).write(to: outside)
+    let linkID = id(25, "ffff")
+    try? fm.createDirectory(at: root.appendingPathComponent(day(linkID)), withIntermediateDirectories: true)
+    try? fm.createSymbolicLink(at: root.appendingPathComponent("\(day(linkID))/\(linkID).png"), withDestinationURL: outside)
+
+    check("retention: Never deletes nothing", ArchiveSweep.sweep(library: lib, days: nil, now: now).ids.isEmpty && exists("\(day(old))/\(old).png"))
+    let preview = ArchiveSweep.expired(in: lib, days: 10, now: now, protected: [inBucket])
+    check("retention: the preview lists what is older than 10 days, minus the bucket, and deletes nothing",
+          preview == [old, rec, linkID] && exists("\(day(old))/\(old).png") && exists("\(day(rec))/\(rec).mov"))
+    let report = ArchiveSweep.sweep(library: lib, days: 10, now: now, protected: [inBucket])
+    check("retention: a 20-day-old screenshot goes with its sidecar and its original",
+          report.ids.contains(old) && !exists("\(day(old))/\(old).png") && !exists("\(day(old))/\(old).json") && !exists("originals/\(day(old))/\(old).png"))
+    check("retention: a recording goes with its .mov, its frames and its original frames",
+          !exists("\(day(rec))/\(rec).mov") && !exists("\(day(rec))/\(rec)") && !exists("originals/\(day(rec))/\(rec)"))
+    check("retention: emptied day folders are removed", !exists(day(rec)) && !exists("originals/\(day(rec))") && !exists("originals/\(day(old))"))
+    check("retention: newer captures stay (2 days, and 9.9 days with a 10-day limit)",
+          exists("\(day(fresh))/\(fresh).png") && exists("\(day(edge))/\(edge).png") && exists("originals/\(day(edge))/\(edge).png"))
+    check("retention: what is in the bucket stays, however old", exists("\(day(inBucket))/\(inBucket).png") && exists("originals/\(day(inBucket))/\(inBucket).png"))
+    check("retention: files that are not Bucket's stay, and so does their folder",
+          exists("\(day(old))/notes.txt") && exists("\(day(old))/\(old)-copy.png"))
+    check("retention: a symlink is removed as a link, its target is not touched",
+          (try? fm.destinationOfSymbolicLink(atPath: root.appendingPathComponent("\(day(linkID))/\(linkID).png").path)) == nil
+          && fm.fileExists(atPath: outside.path))
+    check("retention: a second sweep finds nothing", ArchiveSweep.sweep(library: lib, days: 10, now: now, protected: [inBucket]).ids.isEmpty)
+    check("retention: one year keeps them all", ArchiveSweep.expired(in: lib, days: 365, now: now).isEmpty)
+    check("retention: names", ArchiveSweep.idPrefix(of: "\(old).png") == old && ArchiveSweep.idPrefix(of: "\(old)_t003.5s.png") == old
+          && ArchiveSweep.idPrefix(of: old) == old && ArchiveSweep.idPrefix(of: "\(old)x.png") == nil && ArchiveSweep.idPrefix(of: "batches.jsonl") == nil)
+    let defaults = UserDefaults(suiteName: "bucket-checks-retention-\(UUID().uuidString)")!
+    check("retention: Never by default, and the setting round-trips",
+          Retention.current(in: defaults) == .never && { Retention.set(.twoWeeks, in: defaults); return Retention.current(in: defaults) == .twoWeeks }())
+    try? fm.removeItem(at: root); try? fm.removeItem(at: outside.deletingLastPathComponent())
+}
+
+// MARK: Agent skill
+
+do {
+    let repoSkill = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("integrations/claude-code/bucket-search/SKILL.md")
+    if let text = try? String(contentsOf: repoSkill, encoding: .utf8) {
+        check("skill: the copy inside the app is the repository's SKILL.md", text == AgentSkill.markdown)
+    } else {
+        skipped += 1; print("SKIP  skill: the copy inside the app is the repository's SKILL.md (run from the repository root)")
+    }
+    let home = tempDir()
+    check("skill: nothing installed in a fresh home", AgentSkill.state(home: home) == .notInstalled && !AgentSkill.claudeCodeFound(home: home))
+    try? AgentSkill.install(home: home)
+    check("skill: installed in ~/.claude/skills/bucket-search/SKILL.md",
+          AgentSkill.state(home: home) == .installed
+          && FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude/skills/bucket-search/SKILL.md").path))
+    try? "edited by hand".write(to: AgentSkill.file(home: home), atomically: true, encoding: .utf8)
+    check("skill: a SKILL.md with other text reads as different", AgentSkill.state(home: home) == .different)
+    try? AgentSkill.install(home: home)
+    check("skill: installing again brings it up to date", AgentSkill.state(home: home) == .installed)
+    let extra = AgentSkill.directory(home: home).appendingPathComponent("notes.txt")
+    try? "mine".write(to: extra, atomically: true, encoding: .utf8)
+    try? AgentSkill.remove(home: home)
+    check("skill: removing it takes SKILL.md and leaves what else is in the folder",
+          AgentSkill.state(home: home) == .notInstalled && FileManager.default.fileExists(atPath: extra.path))
+    try? FileManager.default.removeItem(at: extra)
+    try? AgentSkill.install(home: home)
+    try? AgentSkill.remove(home: home)
+    check("skill: with nothing else left the folder goes too",
+          !FileManager.default.fileExists(atPath: AgentSkill.directory(home: home).path)
+          && FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude/skills").path))
+    check("skill: the suggested permission allows search only",
+          AgentSkill.permission() == "Bash(/Applications/Bucket.app/Contents/MacOS/Bucket search:*)")
+    try? FileManager.default.removeItem(at: home)
+}
+
+// MARK: Language
+
+do {
+    check("language: Spanish when it comes first among the languages Bucket speaks",
+          Language.detect(preferred: ["es-AR", "en-US"], environment: [:]) == .es
+          && Language.detect(preferred: ["fr-FR", "es-ES", "en"], environment: [:]) == .es)
+    check("language: English when it comes first, and for anything Bucket does not speak",
+          Language.detect(preferred: ["en-GB", "es-ES"], environment: [:]) == .en
+          && Language.detect(preferred: ["fr-FR", "de-DE"], environment: [:]) == .en
+          && Language.detect(preferred: [], environment: [:]) == .en)
+    check("language: BUCKET_LANG wins over the system list (an unknown value is ignored)",
+          Language.detect(preferred: ["en-US"], environment: ["BUCKET_LANG": "es"]) == .es
+          && Language.detect(preferred: ["es-AR"], environment: ["BUCKET_LANG": "en"]) == .en
+          && Language.detect(preferred: ["es-AR"], environment: ["BUCKET_LANG": "pt"]) == .es)
+    Language.current = .es
+    check("language: the companion speaks Spanish",
+          CompanionCopy.count(3) == "3 en el bucket" && CompanionCopy.count(0) == "Bucket vacío" && CompanionCopy.pasted(2) == "2 pegadas")
+    check("language: the panel and the settings speak Spanish",
+          PanelCopy.copyNow == "Copiar ahora" && PanelCopy.reading(2) == "Leyendo 2…"
+          && RecordingLimit.none.title == "Sin límite" && CopiedTextSetting.menuTitle == "Pegar el texto copiado con el bucket")
+    check("language: what is pasted for an agent stays in English",
+          Exporter.render([fakeShot("a", path: "/tmp/a.png"), fakeShot("b", path: "/tmp/b.png")], format: .numbered).hasPrefix("Read these screenshots in order"))
+    Language.current = .en
+    check("language: and back in English", CompanionCopy.count(3) == "3 in bucket" && PanelCopy.copyNow == "Copy now")
 }
 
 print("PASS \(passed) · FAIL \(failed) · SKIP \(skipped)")

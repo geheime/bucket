@@ -50,16 +50,24 @@ public enum PanelMetrics {
 
 public enum PanelCopy {
     public static func title(_ count: Int) -> String { CompanionCopy.count(count) }
-    public static let copyNow = "Copy now", copied = "Copied", recopy = "Re-copy", recopyHint = "⌥⇧V", clearHint = "⌥⇧X"
-    public static let sendLast = "Send last to Desktop", clear = "Clear bucket"
-    public static let remove = "Remove from bucket", showInFinder = "Show in Finder"
-    public static let emptyHint = "to capture"
-    public static let allSearchable = "All shots searchable"
-    public static func lastBatch(_ n: Int) -> String { "Last batch · \(n)" }
-    public static func reading(_ n: Int) -> String { n == 1 ? "Reading 1 shot…" : "Reading \(n) shots…" }
+    public static let recopyHint = "⌥⇧V", clearHint = "⌥⇧X"
+    public static var copyNow: String { L("Copy now", "Copiar ahora") }
+    public static var copied: String { L("Copied", "Copiado") }
+    public static var recopy: String { L("Re-copy", "Recopiar") }
+    public static var sendLast: String { L("Send last to Desktop", "Enviar la última al Escritorio") }
+    public static var clear: String { L("Clear bucket", "Vaciar bucket") }
+    public static var remove: String { L("Remove from bucket", "Quitar del bucket") }
+    public static var showInFinder: String { L("Show in Finder", "Mostrar en Finder") }
+    public static var emptyHint: String { L("to capture", "para capturar") }
+    public static var allSearchable: String { L("All shots searchable", "Todas se pueden buscar") }
+    public static func lastBatch(_ n: Int) -> String { L("Last batch · \(n)", "Último lote · \(n)") }
+    public static func reading(_ n: Int) -> String {
+        // Spanish is shorter than the words: the footer has to fit the day folder too (the spinner says what is going on).
+        n == 1 ? L("Reading 1 shot…", "Leyendo 1…") : L("Reading \(n) shots…", "Leyendo \(n)…")
+    }
     /// "Reading N shots…" while the OCR queue has work, "All shots searchable" otherwise.
     public static func ocr(pending: Int, enabled: Bool = true) -> String { !enabled ? readingOff : pending > 0 ? reading(pending) : allSearchable }
-    public static let readingOff = "Text reading is off"
+    public static var readingOff: String { L("Text reading is off", "Sin lectura de texto") }
 
     /// `~/Bucket/2026-10-24`: the folder the next capture lands in. Home is abbreviated to `~`.
     public static func savedIn(root: URL, day: String) -> String {

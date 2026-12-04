@@ -102,10 +102,10 @@ shortcut itself and does not change any system setting, so turn the native one o
 3. Untick "Save picture of selected area as a file" (the Cmd+Shift+4 entry).
 
 If Bucket cannot take its shortcut because another app or macOS holds it, it says so: a pill when it starts, and the
-menu shows "Cmd+Shift+4 is taken by another app". You can also pick another shortcut in the menu under **Capture
-shortcut**: Cmd+Shift+4, Cmd+Shift+2 or Opt+Shift+2. Bucket only switches if the new one could be registered;
-otherwise it keeps the current one. If Cmd+Shift+4 is your capture shortcut and the macOS one is still on, Bucket
-tells you at launch and in the menu.
+menu shows "Cmd+Shift+4 is taken by another app". You can also pick another shortcut in **Settings › Capture**:
+Cmd+Shift+4, Cmd+Shift+2 or Opt+Shift+2. Bucket only switches if the new one could be registered; otherwise it keeps
+the current one. If Cmd+Shift+4 is your capture shortcut and the macOS one is still on, Bucket tells you at launch,
+in the menu and in Settings.
 
 ## Usage
 
@@ -119,7 +119,13 @@ tells you at launch and in the menu.
   and takes it out of the bucket. The archive keeps its copy.
 - **Remove from bucket / Clear bucket:** take screenshots out of the bucket without deleting them from the archive.
   Opt+Shift+X clears the bucket from anywhere.
-- **Paste format** (menu): bare paths (default and recommended), numbered with prompt, @paths, or one path per line.
+- **Settings:** **Settings…** in the menu, or the gear in the panel, opens a window with every setting.
+- **Open at login** (Settings › General, off by default): Bucket starts by itself when you log in. It shows up in
+  System Settings > General > Login Items, where you can also turn it off.
+- **Language:** Bucket follows the macOS language: Spanish or English, and English for any other. To change it for
+  Bucket alone: System Settings > General > Language & Region > Applications. Logs, the CLI and the text pasted for an
+  agent stay in English.
+- **Paste format** (Settings › Paste): bare paths (default and recommended), numbered with prompt, @paths, or one path per line.
 - **Open archive:** opens `~/Bucket` in Finder.
 
 ### Recording a region
@@ -143,7 +149,7 @@ for each frame, its time and the text on screen. Claude Code attaches the frames
 what you want done in your message: the recording has no audio and Bucket does not describe it. In browsers and apps
 only the frames are pasted, as images.
 
-**Recording limit** (menu): 1, 2 (default), 5 or 10 minutes, or no limit. The last 10 seconds count down, and the
+**Recording limit** (Settings › Recording): 1, 2 (default), 5 or 10 minutes, or no limit. The last 10 seconds count down, and the
 recording stops by itself at the limit; what was recorded is kept. The video is saved in the archive next to your
 screenshots. Recording needs the same Screen Recording permission as a screenshot.
 
@@ -169,7 +175,7 @@ in a terminal and then in a chat app, for as long as nothing else has replaced t
 If you take screenshots and then copy some text before you paste, Cmd+V pastes the text: your copy replaced the bucket
 on the clipboard, and the screenshots keep waiting (Opt+Shift+V puts them back).
 
-**Paste copied text with the bucket** (menu, off by default) changes that. With it on, text you copy while the
+**Paste copied text with the bucket** (Settings › Paste, off by default) changes that. With it on, text you copy while the
 bucket is waiting travels with it:
 
 - **Terminals:** one Cmd+V pastes the paths and then your text.
@@ -202,7 +208,9 @@ the capture time, the front app and the matching text. Without `--json` you get 
 Unknown options exit with status 2 and the usage; `--help` prints the usage and `--version` the version.
 
 For Claude Code there is a skill that teaches the agent to do this when you say "the screenshot where it said...".
-Copy it into your skills folder:
+The easy way: **Settings › Agents › Install**. It writes `~/.claude/skills/bucket-search/SKILL.md`, says when the
+copy there is from another version (**Update**), removes it (**Remove**) and copies the narrow permission described
+under Security. Or copy it into your skills folder by hand:
 
 ```sh
 mkdir -p ~/.claude/skills
@@ -223,8 +231,13 @@ if that is where the app is; keep the app in one of those two places.
   batches.jsonl          one line per batch that was pasted or re-copied (batch id, screenshot ids, how)
 ```
 
-Nothing is deleted automatically. The JSON sidecars are the index, so there is no database to repair. Removing a
-screenshot from the bucket does not delete it from the archive.
+Nothing is deleted automatically unless you choose a limit in **Settings › General › Keep screenshots**: 1 week,
+10 days, 2, 3 weeks, 1 month or 1 year (Never is the default). With a limit, Bucket deletes older captures for good
+(the PNG, its sidecar, its original, and a recording's video and frames) a little after it starts and every 6 hours;
+what is in the bucket or in the last batch stays. When you pick a limit that deletes something right away, it asks
+first and says how many. It only touches files named after a capture id; anything else you put in `~/Bucket` stays.
+The JSON sidecars are the index, so there is no database to repair. Removing a screenshot from the bucket does not
+delete it from the archive.
 
 ## Privacy and security
 
@@ -235,10 +248,10 @@ that means in practice, and what it does not cover.
 
 **What is stored, and for how long.** For every screenshot, `~/Bucket` keeps the untouched PNG, an optimized PNG and
 a JSON sidecar with the **full OCR text, in the clear**. That text can include passwords, tokens, emails or anything
-else that was on your screen. Nothing expires: Bucket never deletes anything on its own. Treat `~/Bucket` as
+else that was on your screen. Nothing expires unless you set **Keep screenshots** (see "Where everything is stored"). Treat `~/Bucket` as
 sensitive data. Turning on FileVault is the single most useful thing you can do for it.
 
-**Turning the text off.** The menu has **Read text in screenshots**, on by default. Turn it off and new screenshots
+**Turning the text off.** Settings › Capture has **Read text in screenshots**, on by default. Turn it off and new screenshots
 are not read: they stay in the archive with no text, `Bucket search` does not find them (it says so on stderr) and the
 panel footer reads "Text reading is off". Turn it on again and Bucket reads what piled up in the meantime.
 
@@ -322,7 +335,7 @@ delete `~/Applications/Bucket.app` if it is there, then remove Bucket from Syste
 Recording with the minus button, open the copy in `/Applications` and capture once to grant it again.
 
 **Can I use my own shortcut?**
-Not yet. There are three presets in the menu (see above).
+Not yet. There are three presets in Settings › Capture (see above).
 
 **The first screenshot did nothing.**
 Check the menu bar icon. If it is struck through, grant Screen Recording. If the menu says the shortcut is taken,

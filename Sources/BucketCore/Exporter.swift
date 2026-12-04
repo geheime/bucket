@@ -11,10 +11,10 @@ public enum PasteFormat: String, CaseIterable {
 
     public var title: String {
         switch self {
-        case .numbered: return "Numbered with prompt"
-        case .bare: return "Bare paths (recommended)"
-        case .atPaths: return "@paths"
-        case .lines: return "One path per line"
+        case .numbered: return L("Numbered with prompt", "Numeradas con instrucción")
+        case .bare: return L("Bare paths (recommended)", "Solo las rutas (recomendado)")
+        case .atPaths: return L("@paths", "@rutas")
+        case .lines: return L("One path per line", "Una ruta por línea")
         }
     }
 
@@ -64,8 +64,8 @@ public enum CopiedTextSetting {
         set { set(newValue) }
     }
 
-    public static let menuTitle = "Paste copied text with the bucket"
-    public static let helpLine = "Terminals: one paste. Other apps: screenshots, then the text."
+    public static var menuTitle: String { L("Paste copied text with the bucket", "Pegar el texto copiado con el bucket") }
+    public static var helpLine: String { L("Terminals: one paste. Other apps: screenshots, then the text.", "Terminales: un solo pegado. Otras apps: las capturas y después el texto.") }
 }
 
 /// Text the user copied while the bucket was waiting on the clipboard. Kept in memory only: never written to disk or to the log.

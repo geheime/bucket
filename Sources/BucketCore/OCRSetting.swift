@@ -20,5 +20,5 @@ public enum OCRSetting {
 
     /// What the CLI says on stderr when the switch is off.
     public static let searchNotice = "OCR is off: new screenshots are not searchable"
-    public static let backfillNotice = "OCR is off: nothing was read (turn on \"Read text in screenshots\" in the menu)"
+    public static let backfillNotice = "OCR is off: nothing was read (turn on \"Read text in screenshots\" in Settings › Capture)"
 }
