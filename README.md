@@ -374,6 +374,15 @@ program allowed to run Bucket (an AI agent, for instance) can search and nothing
 `scripts/package.sh <version>` builds the release zip. See [docs/RELEASING.md](docs/RELEASING.md) for the release
 process and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
+## Contributors
+
+- **[@tomillo](https://github.com/tomillo)**, Bucket's first contributor:
+  - **0.5.1:** the bucket empties itself after pasting into apps that take files, and copied text can be pasted
+    with the bucket.
+  - **0.6.0:** the settings window, Spanish, open at login, the Claude Code skill installer and *Keep screenshots*.
+
+Pull requests are welcome. See [CHANGELOG.md](CHANGELOG.md) for what each release brought.
+
 ## License
 
 [MIT](LICENSE) © 2026 Sebastián Vizzo

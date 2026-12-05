@@ -3,7 +3,9 @@
 All notable changes to Bucket are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-05
+
+Thanks to [@tomillo](https://github.com/tomillo), who built everything in this release.
 
 ### Added
 - **Keep screenshots** (Settings › General, Never by default): 1 week, 10 days, 2 weeks, 3 weeks, 1 month or 1 year.
