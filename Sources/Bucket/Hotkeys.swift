@@ -12,7 +12,7 @@ struct Shortcut: Equatable {
     let menuMask: NSEvent.ModifierFlags
 
     static let presets: [Shortcut] = [
-        Shortcut(id: "cmdShift4", title: "⌘⇧4  (replaces the macOS area screenshot)", keyCode: kVK_ANSI_4,
+        Shortcut(id: "cmdShift4", title: L("⌘⇧4  (replaces the macOS area screenshot)", "⌘⇧4  (reemplaza la captura de área de macOS)"), keyCode: kVK_ANSI_4,
                  modifiers: cmdKey | shiftKey, menuKey: "4", menuMask: [.command, .shift]),
         Shortcut(id: "cmdShift2", title: "⌘⇧2", keyCode: kVK_ANSI_2,
                  modifiers: cmdKey | shiftKey, menuKey: "2", menuMask: [.command, .shift]),

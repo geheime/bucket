@@ -14,6 +14,7 @@ final class StatusController: NSObject, NSMenuDelegate {
     private let keycaps = KeycapOverlay()
     private let errorPill = ErrorPill()
     private let panel: PanelController
+    private var settings: SettingsWindowController!
     /// The bar icon waits for the companion's animation (it changes when the drop lands).
     private var barHeld = false
     /// No Screen Recording permission: the bar shows `bucket.slash`. Checked at launch and on every capture attempt.
@@ -63,11 +64,9 @@ final class StatusController: NSObject, NSMenuDelegate {
         menu.delegate = self
         onPrimaryClick = { [weak self] in self?.panel.toggle() }
         panel.statusFrame = { [weak self] in self?.item.button?.window?.frame }
-        // Same menu as the right click, opened from the gear in the panel's footer (single source of settings).
-        panel.showSettingsMenu = { [weak self] view, point in
-            guard let self else { return }
-            self.menu.popUp(positioning: nil, at: point, in: view)
-        }
+        settings = SettingsWindowController(actions: settingsActions())
+        // The gear in the panel's footer opens the settings window (the one place settings live).
+        panel.openSettings = { [weak self] in self?.openSettings() }
         panel.onOpenChanged = { [weak self] open in self?.companion.panelOpen = open }
         panel.actions = (
             copyNow: { [weak self] in self?.copyBatch(); self?.panel.confirmCopyNow() },
@@ -116,6 +115,7 @@ final class StatusController: NSObject, NSMenuDelegate {
         }
         refreshIcon()
         companion.start()
+        startRetention()
         if ProcessInfo.processInfo.environment["BUCKET_DEBUG"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self else { return }
@@ -153,11 +153,9 @@ final class StatusController: NSObject, NSMenuDelegate {
     }
 
     /// The new preset is registered first; the preference changes only if that worked. Otherwise the previous one stays.
-    @objc func setCaptureShortcut(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String,
-              let sc = Shortcut.presets.first(where: { $0.id == id }) else { return }
-        let result = ShortcutSwitch.apply(wanted: sc, current: Shortcut.capture, register: registerCapture, save: { Shortcut.capture = $0 })
-        if !result.switched { companion.feedback(CompanionCopy.shortcutTaken) }
+    private func setCaptureShortcut(id: String) -> Bool {
+        guard let sc = Shortcut.presets.first(where: { $0.id == id }) else { return false }
+        return ShortcutSwitch.apply(wanted: sc, current: Shortcut.capture, register: registerCapture, save: { Shortcut.capture = $0 }).switched
     }
 
     // MARK: Recording
@@ -407,8 +405,8 @@ final class StatusController: NSObject, NSMenuDelegate {
 
     /// On: a bucket that is already waiting starts watching the clipboard. Off: text that was travelling with the bucket
     /// goes back on the clipboard as the plain copy it was.
-    @objc func toggleCopiedText() {
-        let on = !CopiedTextSetting.enabled
+    private func setCopiedText(_ on: Bool) {
+        guard on != CopiedTextSetting.enabled else { return }
         CopiedTextSetting.enabled = on
         if !on { exporter.releaseCopiedText() } else if bucket.count > 0 && exporter.isStaged { stageBucket() }
     }
@@ -476,33 +474,82 @@ final class StatusController: NSObject, NSMenuDelegate {
         }
     }
 
-    @objc func setRecordingLimit(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? Int, let l = RecordingLimit(rawValue: raw) { RecordingLimit.set(l) }
-    }
-
-    @objc func toggleKeepInMenuBar() { companion.keepInMenuBar.toggle() }
-
     @objc func revealShot(_ sender: NSMenuItem) {
         if let path = sender.representedObject as? String {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         }
     }
 
-    @objc func setFormat(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? String, let format = PasteFormat(rawValue: raw) {
-            PasteFormat.current = format
-        }
-    }
-
     /// Off: new captures stay `pending`. On again: whatever piled up while it was off is read now.
-    @objc func toggleOCR() {
-        let on = !OCRSetting.enabled
+    private func setOCR(_ on: Bool) {
+        guard on != OCRSetting.enabled else { return }
         OCRSetting.enabled = on
         library.ocrOnIngest = on
         if on { OCRQueue.shared.backfill(library: library) }
     }
 
     @objc func openArchive() { NSWorkspace.shared.open(library.root) }
+
+    // MARK: Retention
+
+    /// "Keep screenshots": swept a little after launch, every 6 hours, and when the setting changes. Never: nothing to do.
+    private var sweepTimer: Timer?
+    static let sweepInterval: TimeInterval = 6 * 3600
+
+    /// What is in the bucket or in the last batch is never deleted, however old.
+    private var protectedIDs: Set<String> { Set(bucket.items.map(\.id) + bucket.lastBatch.map(\.id)) }
+
+    private func startRetention() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.sweepArchive() }
+        sweepTimer = Timer.scheduledTimer(withTimeInterval: StatusController.sweepInterval, repeats: true) { [weak self] _ in self?.sweepArchive() }
+        sweepTimer?.tolerance = 600
+    }
+
+    private func sweepArchive() {
+        guard let days = Retention.current().days else { return }
+        ArchiveSweep.run(library: library, days: days, protected: protectedIDs)
+    }
+
+    // MARK: Settings
+
+    @objc func openSettings() { settings.show() }
+
+    /// The settings window reads and writes through here, the same paths the menu items used to take.
+    private func settingsActions() -> SettingsActions {
+        var a = SettingsActions()
+        a.read = { [weak self] in
+            guard let self else { return SettingsSnapshot() }
+            var taken: Set<String> = []
+            if self.captureShortcutTaken { taken.insert("capture") }
+            if self.recordShortcutTaken && Hotkeys.registered(id: 4) == nil && !self.recordSuspended { taken.insert("record") }
+            if self.recopyShortcutTaken { taken.insert("recopy") }
+            if self.clearShortcutTaken { taken.insert("clear") }
+            return SettingsSnapshot(followCursor: !self.companion.keepInMenuBar, login: LoginItem.state, retention: Retention.current(), skill: AgentSkill.state(), claudeCodeFound: AgentSkill.claudeCodeFound(),
+                                    readText: OCRSetting.enabled,
+                                    copiedTextJoins: CopiedTextSetting.enabled, format: PasteFormat.current,
+                                    captureShortcut: Shortcut.capture.id, recordingLimit: RecordingLimit.current(),
+                                    taken: taken, nativeConflict: self.nativeScreenshotConflict)
+        }
+        // Shown as the positive: on = the companion follows the cursor (the stored preference is still keepInMenuBar, inverted).
+        a.setFollowCursor = { [weak self] on in self?.companion.keepInMenuBar = !on }
+        a.setReadText = { [weak self] on in self?.setOCR(on) }
+        a.setCopiedTextJoins = { [weak self] on in self?.setCopiedText(on) }
+        a.setFormat = { PasteFormat.current = $0 }
+        a.setCaptureShortcut = { [weak self] id in self?.setCaptureShortcut(id: id) ?? false }
+        a.setRecordingLimit = { RecordingLimit.set($0) }
+        a.openArchive = { [weak self] in self?.openArchive() }
+        a.setOpenAtLogin = { LoginItem.set($0) }
+        a.retentionPreview = { [weak self] r in
+            guard let self else { return 0 }
+            return ArchiveSweep.expired(in: self.library, days: r.days, protected: self.protectedIDs).count
+        }
+        a.setRetention = { [weak self] r in
+            Retention.set(r)
+            self?.sweepArchive()
+        }
+        a.archivePath = (library.root.path as NSString).abbreviatingWithTildeInPath
+        return a
+    }
 
     // MARK: Clicks
 
@@ -550,136 +597,80 @@ final class StatusController: NSObject, NSMenuDelegate {
         let n = bucket.count
 
         let sc = Shortcut.capture
-        let cap = entry("Capture", #selector(capture))
+        let cap = entry(L("Capture", "Capturar"), #selector(capture))
         cap.keyEquivalent = sc.menuKey
         cap.keyEquivalentModifierMask = sc.menuMask
         menu.addItem(cap)
         if captureShortcutTaken {
-            let taken = NSMenuItem(title: "\(Shortcut.capture.symbols.joined()) is taken by another app", action: nil, keyEquivalent: "")
+            let taken = NSMenuItem(title: SettingsCopy.taken(Shortcut.capture.symbols.joined()), action: nil, keyEquivalent: "")
             taken.isEnabled = false
             menu.addItem(taken)
         }
         if nativeScreenshotConflict {
-            let native = NSMenuItem(title: "⌘⇧4 is also on in macOS (Keyboard Shortcuts › Screenshots)", action: nil, keyEquivalent: "")
+            let native = NSMenuItem(title: SettingsCopy.nativeConflict, action: nil, keyEquivalent: "")
             native.isEnabled = false
             menu.addItem(native)
         }
-        let rec = entry(recorder.isRecording ? "Stop recording" : "Record a region", #selector(toggleRecording))
+        let rec = entry(recorder.isRecording ? L("Stop recording", "Detener la grabación") : SettingsCopy.recordRegion, #selector(toggleRecording))
         rec.keyEquivalent = "6"
         rec.keyEquivalentModifierMask = [.command, .shift]
         rec.isEnabled = !recorder.isActive || recorder.isRecording
         menu.addItem(rec)
         if recordShortcutTaken && Hotkeys.registered(id: 4) == nil && !recordSuspended {
-            let taken = NSMenuItem(title: "⌘⇧6 is taken by another app", action: nil, keyEquivalent: "")
+            let taken = NSMenuItem(title: SettingsCopy.taken("⌘⇧6"), action: nil, keyEquivalent: "")
             taken.isEnabled = false
             menu.addItem(taken)
         }
         // ⌥⇧V does one of two things (copyBatch): the menu shows it next to the one it would do right now.
-        let copy = entry(n > 0 ? "Copy batch (\(n))" : "Copy batch", #selector(copyBatch), key: n > 0 ? "v" : "")
+        let copy = entry(n > 0 ? L("Copy batch (\(n))", "Copiar lote (\(n))") : L("Copy batch", "Copiar lote"), #selector(copyBatch), key: n > 0 ? "v" : "")
         copy.isEnabled = n > 0
         menu.addItem(copy)
         let last = bucket.lastBatch
-        let recopy = entry(last.isEmpty ? "Re-copy last batch" : "Re-copy last batch (\(last.count))", #selector(recopyLastBatch), key: n == 0 && !last.isEmpty ? "v" : "")
+        let recopy = entry(last.isEmpty ? L("Re-copy last batch", "Recopiar el último lote") : L("Re-copy last batch (\(last.count))", "Recopiar el último lote (\(last.count))"), #selector(recopyLastBatch), key: n == 0 && !last.isEmpty ? "v" : "")
         recopy.isEnabled = !last.isEmpty
         menu.addItem(recopy)
         if recopyShortcutTaken {
-            let taken = NSMenuItem(title: "⌥⇧V is taken by another app", action: nil, keyEquivalent: "")
+            let taken = NSMenuItem(title: SettingsCopy.taken("⌥⇧V"), action: nil, keyEquivalent: "")
             taken.isEnabled = false
             menu.addItem(taken)
         }
-        let send = entry("Send last to Desktop", #selector(sendLastToDesktop))
+        let send = entry(PanelCopy.sendLast, #selector(sendLastToDesktop))
         send.isEnabled = n > 0
         menu.addItem(send)
 
         if n > 0 {
             menu.addItem(.separator())
-            menu.addItem(NSMenuItem.sectionHeader(title: "In bucket"))
+            menu.addItem(NSMenuItem.sectionHeader(title: L("In bucket", "En el bucket")))
             for (i, shot) in bucket.items.enumerated() {
                 let time = Library.timeLabel(of: shot.id) ?? shot.id
-                let what = shot.recording.map { "Recording \($0.durationLabel)" } ?? (shot.frontApp ?? "—")
+                let what = shot.recording.map { L("Recording \($0.durationLabel)", "Grabación \($0.durationLabel)") } ?? (shot.frontApp ?? "—")
                 let row = NSMenuItem(title: "\(i + 1). \(time) · \(what)", action: nil, keyEquivalent: "")
                 row.image = thumbnail(shot.path)
                 let sub = NSMenu()
-                let reveal = entry("Show in Finder", #selector(revealShot(_:)))
+                let reveal = entry(PanelCopy.showInFinder, #selector(revealShot(_:)))
                 reveal.representedObject = shot.path
-                let remove = entry("Remove from bucket", #selector(removeShot(_:)))
+                let remove = entry(PanelCopy.remove, #selector(removeShot(_:)))
                 remove.representedObject = shot.id
                 sub.addItem(reveal)
                 sub.addItem(remove)
                 row.submenu = sub
                 menu.addItem(row)
             }
-            menu.addItem(entry("Clear bucket", #selector(clearBucket), key: "x"))
+            menu.addItem(entry(PanelCopy.clear, #selector(clearBucket), key: "x"))
         }
         if clearShortcutTaken {
-            let taken = NSMenuItem(title: "⌥⇧X is taken by another app", action: nil, keyEquivalent: "")
+            let taken = NSMenuItem(title: SettingsCopy.taken("⌥⇧X"), action: nil, keyEquivalent: "")
             taken.isEnabled = false
             menu.addItem(taken)
         }
 
         menu.addItem(.separator())
-        let formatItem = NSMenuItem(title: "Paste format", action: nil, keyEquivalent: "")
-        let formats = NSMenu()
-        for format in PasteFormat.allCases {
-            let f = entry(format.title, #selector(setFormat(_:)))
-            f.representedObject = format.rawValue
-            f.state = format == PasteFormat.current ? .on : .off
-            formats.addItem(f)
-        }
-        formatItem.submenu = formats
-        menu.addItem(formatItem)
-        let shortcutItem = NSMenuItem(title: "Capture shortcut", action: nil, keyEquivalent: "")
-        let shortcuts = NSMenu()
-        for preset in Shortcut.presets {
-            let s = entry(preset.title, #selector(setCaptureShortcut(_:)))
-            s.representedObject = preset.id
-            s.state = preset == Shortcut.capture ? .on : .off
-            shortcuts.addItem(s)
-        }
-        shortcutItem.submenu = shortcuts
-        menu.addItem(shortcutItem)
-        let limitItem = NSMenuItem(title: "Recording limit", action: nil, keyEquivalent: "")
-        let limits = NSMenu()
-        for l in RecordingLimit.allCases {
-            let it = entry(l.title, #selector(setRecordingLimit(_:)))
-            it.representedObject = l.rawValue
-            it.state = l == RecordingLimit.current() ? .on : .off
-            limits.addItem(it)
-        }
-        limitItem.submenu = limits
-        menu.addItem(limitItem)
-        let limitHelp = NSMenuItem(title: RecordingLimit.helpLine, action: nil, keyEquivalent: "")
-        limitHelp.isEnabled = false
-        menu.addItem(limitHelp)
-        let ocr = entry("Read text in screenshots", #selector(toggleOCR))
-        markToggle(ocr, on: OCRSetting.enabled)
-        menu.addItem(ocr)
-        let copied = entry(CopiedTextSetting.menuTitle, #selector(toggleCopiedText))
-        markToggle(copied, on: CopiedTextSetting.enabled)
-        menu.addItem(copied)
-        let copiedHelp = NSMenuItem(title: CopiedTextSetting.helpLine, action: nil, keyEquivalent: "")
-        copiedHelp.isEnabled = false
-        menu.addItem(copiedHelp)
-        // Shown as the positive: on = the companion follows the cursor (the stored preference is still keepInMenuBar, inverted).
-        let keep = entry("Follow the cursor", #selector(toggleKeepInMenuBar))
-        markToggle(keep, on: !companion.keepInMenuBar)
-        menu.addItem(keep)
-        menu.addItem(entry("Open archive", #selector(openArchive)))
+        let prefs = entry(L("Settings…", "Ajustes…"), #selector(openSettings), key: ",")
+        prefs.keyEquivalentModifierMask = [.command]
+        menu.addItem(prefs)
+        menu.addItem(entry(L("Open archive", "Abrir el archivo"), #selector(openArchive)))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Bucket", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-    }
-
-    /// On/off items only: the native checkmark shows nothing when off, so the item does not look clickable.
-    /// Radio groups (Paste format, Capture shortcut) keep the normal checkmark.
-    private func markToggle(_ item: NSMenuItem, on: Bool) {
-        func symbol(_ name: String) -> NSImage? {
-            let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
-            img?.isTemplate = true
-            return img
-        }
-        item.onStateImage = symbol("checkmark.square")
-        item.offStateImage = symbol("square")
-        item.state = on ? .on : .off
+        menu.addItem(NSMenuItem(title: L("Quit Bucket", "Salir de Bucket"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     private func entry(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {

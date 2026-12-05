@@ -383,7 +383,7 @@ private final class EdgeView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// Gear in the footer: opens the status-item menu (the one place settings live). 28 pt hit area, SF Symbol `gearshape`.
+/// Gear in the footer: opens the settings window (the one place settings live). 28 pt hit area, SF Symbol `gearshape`.
 final class GearButton: NSView {
     static let side: CGFloat = 28
     var onClick: (() -> Void)?
@@ -393,9 +393,9 @@ final class GearButton: NSView {
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: GearButton.side, height: GearButton.side))
-        toolTip = "Settings"
+        toolTip = L("Settings", "Ajustes")
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Settings")
+        setAccessibilityLabel(L("Settings", "Ajustes"))
     }
     required init?(coder: NSCoder) { nil }
 
@@ -606,8 +606,10 @@ private final class FooterView: NSView {
     }
 
     private var pathRect: CGRect {
-        let w = textWidth("Saved in ", PanelFont.footer) + textWidth(savedIn, PanelFont.path)
-        return CGRect(x: 16, y: 0, width: min(w + 2, bounds.width - 32 - 120 - GearButton.side), height: bounds.height)
+        let w = textWidth(L("Saved in ", "Guardado en "), PanelFont.footer) + textWidth(savedIn, PanelFont.path)
+        // Up to the right text (and its spinner), whatever its length in this language: the path is what gets cut.
+        let right = textWidth(rightText, PanelFont.footer) + (reading ? 6 + 10 : 0) + 12
+        return CGRect(x: 16, y: 0, width: max(0, min(w + 2, textEdge - right - 16)), height: bounds.height)
     }
 
     override func layout() {
@@ -625,7 +627,7 @@ private final class FooterView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         NSColor.separatorColor.setFill()
         CGRect(x: 0, y: 0, width: bounds.width, height: 0.5).fill()
-        let lead = "Saved in "
+        let lead = L("Saved in ", "Guardado en ")
         let lw = textWidth(lead, PanelFont.footer)
         drawText(lead, PanelFont.footer, .secondaryLabelColor, in: CGRect(x: 16, y: 0, width: lw + 2, height: bounds.height))
         drawText(savedIn, PanelFont.path, .labelColor, in: CGRect(x: 16 + lw, y: 0, width: pathRect.width - lw, height: bounds.height))

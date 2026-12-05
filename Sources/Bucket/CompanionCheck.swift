@@ -255,7 +255,7 @@ enum CompanionCheck {
                 samples += 1
                 t += 16; c.step(to: t)
             }
-            check("\(label): sampled \(samples) frames, glyph visible and tilted up to \(String(format: "%.0f", maxTilt))° (the check sees the move)", samples > 100 && seen.contains("stripe0") && maxTilt > 10)
+            check("\(label): sampled \(samples) frames, glyph visible and tilted up to \(String(format: "%.0f", maxTilt))° (the check sees the move)", Double(samples) * 16 >= R.exit.end && seen.contains("stripe0") && maxTilt > 10)
             check("\(label): at the peak tilt the glyph is centered in the capsule (\(String(format: "%.2f", peak.off)) pt off the middle, ≤ 2)", peak.off <= 2)
             let cursorSide: CGFloat = (side.h == .right) ? -1 : 1 // cursor on the left of a right pill: it leans left
             check("\(label): it leans toward the cursor (pill \(side.h == .right ? "right" : "left") of it, lean \(String(format: "%+.1f", peak.lean)) pt from its base)", peak.lean * cursorSide > 1)
@@ -280,7 +280,7 @@ enum CompanionCheck {
                 shot()
                 let r = rig.rect(for: rig.state)
                 check("\(name): next cycle, the glyph rests at its x and the words are on (\(rig.place.position.x) vs \(r.minX + 4))",
-                      abs(rig.place.position.x - (r.minX + 4)) < 0.01 && effective(rig.textNew) == 1 && (rig.textNew.string as? String) == "1 in bucket")
+                      abs(rig.place.position.x - (r.minX + 4)) < 0.01 && effective(rig.textNew) == 1 && (rig.textNew.string as? String) == CompanionCopy.count(1))
                 c.drain()
             }
             c.checkPointer = nil; c.checkVisible = nil
@@ -289,9 +289,9 @@ enum CompanionCheck {
         c.checkPointer = CGPoint(x: 400, y: 450); c.checkVisible = screen
         for round in 1 ... 2 {
             let r = "round \(round)"
-            shot(); words(rig, "1 in bucket", "\(r) shot 1")
+            shot(); words(rig, CompanionCopy.count(1), "\(r) shot 1")
             check("\(r) absorb: nothing flies outside the pill (no drop, no shot at the cursor; transient layers: \(rig.transient.count))", rig.transient.isEmpty)
-            shot(); words(rig, "2 in bucket", "\(r) shot 2")
+            shot(); words(rig, CompanionCopy.count(2), "\(r) shot 2")
             c.drain() // 1500 ms later: it compacts
             check("\(r) compact: number says \"2\" and is visible", (rig.number.string as? String) == "2" && effective(rig.number) == 1)
             check("\(r) compact: the words are gone, the pill stays", effective(rig.textNew) == 0 && c.checkOnScreen)
@@ -300,7 +300,7 @@ enum CompanionCheck {
         // The bug lived between rounds: the flight to the bar left `texts` at opacity 0 for the next event.
         check("texts layer back at opacity 1 after the pill left (got \(rig.texts.opacity))", rig.texts.opacity == 1)
         // The next cycle starts clean: the words are back.
-        shot(); words(rig, "1 in bucket", "next cycle shot 1")
+        shot(); words(rig, CompanionCopy.count(1), "next cycle shot 1")
         for _ in 0 ..< 4 { shot() }
         c.drain()
         pour("release 5 (block) from compact", shots: 5)

@@ -33,7 +33,7 @@ public enum RecordingLimit: Int, CaseIterable {
         case .twoMinutes: return "2 min"
         case .fiveMinutes: return "5 min"
         case .tenMinutes: return "10 min"
-        case .none: return "No limit"
+        case .none: return L("No limit", "Sin límite")
         }
     }
 
@@ -49,7 +49,7 @@ public enum RecordingLimit: Int, CaseIterable {
 
     public static func set(_ l: RecordingLimit, in defaults: UserDefaults = .standard) { defaults.set(l.rawValue, forKey: key) }
 
-    public static let helpLine = "Longer recordings take more space"
+    public static var helpLine: String { L("Longer recordings take more space", "Las grabaciones más largas ocupan más espacio") }
 }
 
 /// What the pill's clock says.
@@ -77,9 +77,9 @@ public enum RecordingClock {
     }
 
     /// "Reading 0:14…" while the frames and the text are being read.
-    public static func reading(_ seconds: Double) -> String { "Reading \(format(seconds))…" }
+    public static func reading(_ seconds: Double) -> String { L("Reading \(format(seconds))…", "Leyendo \(format(seconds))…") }
     /// The companion says it before "1 in bucket" when the limit cut the recording.
-    public static func stoppedAt(_ limit: Int) -> String { "Stopped at \(format(Double(limit)))" }
+    public static func stoppedAt(_ limit: Int) -> String { L("Stopped at \(format(Double(limit)))", "Detenida en \(format(Double(limit)))") }
 }
 
 /// The region the user drags, and how screencapture wants it.

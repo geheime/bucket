@@ -125,24 +125,24 @@ public enum Motion {
 
     // Release. t = 0: the clipboard promise is collected. Everything happens INSIDE the pill.
     public enum Release {
-        public static let expand = Step(0, 200, .outStrong)            // only if it was compact
-        public static let textOff = Step(0, 120, .linear)              // the text turns off (opacity 1→0)
-        public static let slide = Step(200, 200, .outQuart)            // the glyph slides to the center of the capsule
-        public static let tilt = Step(slide.end, 220, .inOutQuart)     // 0 → tiltDegrees toward the cursor, centered
+        public static let expand = Step(0, 150, .outStrong)            // only if it was compact
+        public static let textOff = Step(0, 100, .linear)              // the text turns off (opacity 1→0)
+        public static let slide = Step(expand.end, 150, .outQuart)     // the glyph slides to the center of the capsule
+        public static let tilt = Step(slide.end, 170, .inOutQuart)     // 0 → tiltDegrees toward the cursor, centered
         public static let tiltDegrees: Double = 45
         public static let tiltAnchor = (x: 0.50, y: 0.90)              // bottom-center of the glyph
-        public static let pourTop = Step(tilt.end, 160, .outStrong)    // the top stripe pours into the glyph
-        public static let pourStagger: Double = 115                    // the next ones, top to bottom
+        public static let pourTop = Step(tilt.end, 130, .outStrong)    // the top stripe pours into the glyph
+        public static let pourStagger: Double = 85                     // the next ones, top to bottom
         public static let pourScaleY: Double = 0.4                     // scaleY 1→.4 (anchored at the bottom) while opacity 1→0
-        public static let untilt = Step(1040, 240, .inOutQuart)        // upright and empty (30 ms after the last stripe)
-        public static let slideBack = Step(untilt.start + 120, 200, .outQuart) // back to its place on the left; the pill narrows
-        public static let textBack = Step(slideBack.start, 160, .linear) // "Pasted N" (160 crossfade, the same as Reduce Motion)
-        public static let relief = Step(untilt.end, 300, .outStrong)   // relief: a small settle once it is empty
+        public static let untilt = Step(pour(maxPouring - 1).end + 30, 190, .inOutQuart) // upright and empty (30 ms after the last stripe)
+        public static let slideBack = Step(untilt.start + 90, 160, .outQuart) // back to its place on the left; the pill narrows
+        public static let textBack = Step(slideBack.start, 130, .linear) // "Pasted N" crossfades in
+        public static let relief = Step(untilt.end, 240, .outStrong)   // relief: a small settle once it is empty
         public static let reliefRise: Double = 3                       // translateY −3 (rises)
         public static let reliefKeys = [ScaleKey(0, 1, 1), ScaleKey(0.40, 1.03, 0.98), ScaleKey(0.75, 0.99, 1.01), ScaleKey(1, 1, 1)]
         public static let reliefAnchor = (x: 0.50, y: 1.0)             // bottom-center of the glyph
-        public static let pastedHold: Double = 900                     // "Pasted N" stays readable (counted from when it starts entering)
-        public static let exit = Step(textBack.start + pastedHold, 200, .inOutQuart) // the pill leaves in place
+        public static let pastedHold: Double = 550                     // "Pasted N" stays readable (counted from when it starts entering)
+        public static let exit = Step(textBack.start + pastedHold, 160, .inOutQuart) // the pill leaves in place
         public static let exitScale: Double = 0.92                     // scale 1→.92 + opacity 1→0, no flight to the bar
         public static let maxPouring = 3                               // with N > 3, 3 stripes always pour
         public static func pour(_ i: Int) -> Step {
