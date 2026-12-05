@@ -18,8 +18,8 @@
 class Bucket < Formula
   desc "Menu bar app that hands your screenshots to your terminal AI agent"
   homepage "https://github.com/geheime/bucket"
-  url "https://github.com/geheime/bucket/archive/refs/tags/v0.5.1.tar.gz"
-  sha256 "2f506ef4f96b359e4c8242b5cce062220602d1b80e11289633c8942f8abe34af"
+  url "https://github.com/geheime/bucket/archive/refs/tags/v0.6.0.tar.gz"
+  sha256 "fa016c7f505df1be0c2ee4fb26c186b80d2a53beb1089c5cf94a81fecfab509d"
   license "MIT"
   head "https://github.com/geheime/bucket.git", branch: "main"
 
