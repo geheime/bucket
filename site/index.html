@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Weights used in the CSS: 400 · 600 · 700 (sans) and 400 · 600 (mono). On a Mac the system font (SF) wins; Inter / JetBrains Mono are the fallback elsewhere. -->
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&family=Geist+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/bucket-3d-1120.webp" imagesrcset="assets/bucket-3d-560.webp 560w, assets/bucket-3d-1120.webp 1120w" imagesizes="(max-width: 860px) 78vw, 520px">
 <style>
 /* ════════════════════════════════════════════════════════════════════
@@ -432,6 +432,7 @@ button.btn-out{border:0;background:none;cursor:pointer}
 .ft-sign{grid-column:1 / span 8;margin:0;font:700 clamp(64px,11vw,168px)/.86 var(--sans);letter-spacing:-.06em}
 .ft-sign .dotc,.site-foot .brand .dotc{color:var(--stage-accent)}
 .ft-cols{grid-column:9 / span 4;display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-bottom:10px}
+.ft-h.ft-h2{margin-top:28px}
 .ft-h{margin:0 0 14px;font:600 13px/16px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--stage-accent)}
 .ft-cols ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px;line-height:24px;color:var(--muted)}
 .ft-cols a{color:var(--stage-ink);text-decoration:none;transition:color 160ms var(--ease-out-quart)}
@@ -444,10 +445,6 @@ button.btn-out{border:0;background:none;cursor:pointer}
 .seal svg{width:100%;height:100%;transform-origin:50% 50%;animation:ringSpin 30s linear infinite}
 @keyframes ringSpin{to{transform:rotate(360deg)}}
 .seal .ring-text{font-family:var(--mono);font-size:7.1px;letter-spacing:.29em;text-transform:uppercase;fill:var(--seal-ring,#A6A6A2)}
-.seal .core{position:absolute;inset:26%;border-radius:50%;background:conic-gradient(from var(--foil,0deg),#FFB8C5,#FFD0A5,#FFEC9E,#B8E8B0,#A5C8FF,#C5B5FF,#FFB5E5,#FFB8C5);filter:blur(5px) saturate(150%);opacity:.58}
-.seal .core-glass{position:absolute;inset:26%;border-radius:50%;background:var(--seal-glass,rgba(255,255,255,.42));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid var(--seal-glass-edge,rgba(255,255,255,.7))}
-@keyframes foilCycle{to{--foil:360deg}}
-@property --foil{syntax:'<angle>';initial-value:0deg;inherits:false}
 button.seal{display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:50%;transition:transform 400ms var(--ease-out-strong)}
 @media (hover:hover) and (pointer:fine){button.seal:hover{transform:scale(1.04)}}
 .foot .sign{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--seal-sign,#58585A);margin:0}
@@ -549,6 +546,220 @@ button.seal{display:block;padding:0;border:0;background:none;cursor:pointer;bord
   .seal svg{animation:none}
   .caret{animation:none}
 }
+</style>
+<style id="sello-holo">
+/* sello holográfico v3.5 + acta con franja v3.6 · fuente única: malabartista-site/acre/sello/ */
+/* ─────────────────────────────────────────────────────────────────────────────
+   SELLO HOLOGRÁFICO BAST — motor v2 (designer @ acre gen 1, 26/11/2026)
+   Por qué existe: la C del lab viejo era un degradé pastel difuminado. Un holograma
+   se reconoce por la física, no por la paleta: base plateada con luces y sombras,
+   bandas de difracción NÍTIDAS que cambian con el ángulo, microrrejilla, un brillo
+   especular que barre, destellos y un emblema en contrafase que flota encima.
+   Pastel y lavado (pedido de Seba), pero con estructura nítida.
+
+   Un solo input: --tx / --ty (de -1 a 1, el "ángulo" del sello). Lo escribe sello.js.
+   Emblemas: .seal--wm (wordmark) · .seal--micro (microtexto) · .seal--lens (punto/lente)
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.seal {
+  --s: 84px;
+  --tx: -0.35; --ty: 0.2;        /* reposo (también el estado con reduced-motion) */
+  --sa: .5; --sb: .5;            /* destellos alternados */
+  --ring: #A6A6A2;
+  width: var(--s); height: var(--s);
+  position: relative; display: block; flex: 0 0 auto;
+  padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.seal > svg { width: 100%; height: 100%; animation: sealRing 30s linear infinite; }
+@keyframes sealRing { to { transform: rotate(360deg); } }
+.seal .ring-text { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 7.1px; letter-spacing: .29em; text-transform: uppercase; fill: var(--ring); }
+
+/* la paleta firma (BRAND_GUIDE) repetida para que el barrido nunca encuentre un borde */
+.seal { --pastel: #FFB8C5, #FFD0A5, #FFEC9E, #B8E8B0, #A5C8FF, #C5B5FF, #FFB5E5, #FFB8C5, #FFD0A5, #FFEC9E, #B8E8B0, #A5C8FF, #C5B5FF, #FFB5E5, #FFB8C5; }
+
+/* ── el disco ── */
+.holo {
+  position: absolute; inset: 17%; border-radius: 50%; overflow: hidden; isolation: isolate;
+  /* base plateada perla: la luz y la sombra que el pastel solo no tiene */
+  background: linear-gradient(calc(150deg + var(--tx) * 30deg), #FBFBFD 0%, #D3D5DD 38%, #F6F6F9 52%, #BFC2CC 78%, #ECEDF2 100%);
+  box-shadow: 0 0 0 .5px rgba(15,15,14,.22), 0 1px 2px rgba(15,15,14,.18), 0 3px 10px -2px rgba(15,15,14,.14);
+  transform: translateZ(0);
+}
+.holo > span { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+
+/* difracción: bandas pastel nítidas que barren con el ángulo */
+.holo__diff {
+  /* 2-3 tonos a la vez (como un foil real), no una sola franja */
+  background:
+    repeating-conic-gradient(from calc(var(--tx) * 40deg + var(--ty) * 25deg) at 50% 50%, rgba(255,255,255,.0) 0deg 9deg, rgba(255,255,255,.55) 11deg, rgba(255,255,255,0) 13deg 22.5deg),
+    linear-gradient(112deg, var(--pastel));
+  background-size: 100% 100%, 210% 210%;
+  background-position: 0 0, calc(50% + var(--tx) * 50%) calc(50% + var(--ty) * 35%);
+  background-blend-mode: soft-light, normal;
+  mix-blend-mode: multiply; opacity: 1;
+  filter: saturate(1.2);
+}
+/* microrrejilla: lo que hace que se vea fabricado y no pintado */
+.holo__grate {
+  background:
+    repeating-linear-gradient(22deg, rgba(255,255,255,.55) 0 .5px, rgba(255,255,255,0) .5px 1.6px),
+    repeating-linear-gradient(-68deg, rgba(15,15,14,.10) 0 .5px, rgba(15,15,14,0) .5px 2.2px);
+  mix-blend-mode: overlay; opacity: .9;
+}
+/* destellos: dos capas que se alternan cuando cambia el ángulo */
+.holo__spark {
+  background:
+    radial-gradient(circle, rgba(255,255,255,.95) 0 .55px, rgba(255,255,255,0) .9px) 0 0 / 7px 7px,
+    radial-gradient(circle, rgba(255,255,255,.95) 0 .5px, rgba(255,255,255,0) .85px) 3px 4px / 11px 9px;
+  opacity: calc(var(--sa) * .55);
+}
+.holo__spark2 {
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 .5px, rgba(255,255,255,0) .85px) 2px 1px / 9px 8px;
+  opacity: calc(var(--sb) * .5);
+}
+/* el especular: la franja de luz que el ojo lee como "esto es foil" */
+.holo__spec {
+  background: linear-gradient(112deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.12) 45%, rgba(255,255,255,.85) 50%, rgba(255,255,255,.12) 55%, rgba(255,255,255,0) 62%);
+  background-size: 300% 100%;
+  background-position: calc(50% - var(--tx) * 42%) 0;
+  mix-blend-mode: screen;
+}
+/* lavado + esmerilado en el borde: pastel, no CD; y un bisel que le da volumen */
+.holo__frost {
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 66%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7) 100%);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1.5px rgba(15,15,14,.18), inset 0 0 0 1px rgba(255,255,255,.55);
+}
+
+/* ── el emblema: contrafase (barre al revés que el fondo) + relieve + parallax ── */
+.holo__emblem {
+  display: grid; place-items: center;
+  transform: translate(calc(var(--tx) * 1.6%), calc(var(--ty) * 1.6%));
+  filter: drop-shadow(0 .6px 0 rgba(255,255,255,.95)) drop-shadow(0 -.5px 0 rgba(15,15,14,.35)) drop-shadow(0 1px 1.2px rgba(15,15,14,.18));
+  z-index: 1;
+}
+.holo__emblem > * {
+  /* contrafase: barre al revés y arranca medio ciclo corrido; base plata más oscura para que se lea */
+  background: linear-gradient(112deg, var(--pastel)), linear-gradient(calc(330deg + var(--tx) * 30deg), #F6F7FA, #9DA2B0 50%, #E9EBF1);
+  background-size: 210% 210%, 100% 100%;
+  background-position: calc(50% - var(--tx) * 70% + 50%) calc(50% - var(--ty) * 40%), 0 0;
+  filter: saturate(1.6);
+  background-blend-mode: multiply;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+/* la luz también pasa por arriba del emblema */
+.holo__spec, .holo__spark, .holo__spark2, .holo__frost { z-index: 2; }
+
+
+/* C2 · microtexto: el campo entero escrito con BAST, en contrafase */
+.seal--micro .holo__emblem { display: block; }
+.seal--micro .holo__emblem i {
+  /* trama densa y pareja: de lejos es textura, de cerca se lee */
+  position: absolute; inset: -40%; display: block;
+  font: 700 calc(var(--s) * .028) / 1.32 'Geist Mono', ui-monospace, monospace; font-style: normal;
+  letter-spacing: .08em; word-spacing: .2em; text-align: justify; overflow: hidden;
+  transform: rotate(-22deg);
+}
+
+
+/* sobre fondo oscuro (footer de /work, /companion) */
+.on-ink .seal { --ring: #8E8E89; }
+.on-ink .holo { box-shadow: 0 0 0 .5px rgba(255,255,255,.25), 0 2px 12px -2px rgba(0,0,0,.6); }
+
+button.seal { transition: transform 400ms cubic-bezier(.16,1,.3,1); }
+button.seal:hover { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) { .seal > svg { animation: none; } button.seal { transition: none; } }
+
+/* ── v3: el disco lo pinta holo.js (rejilla de difracción en WebGL); sin WebGL queda el CSS de arriba ── */
+.holo-gl { position: absolute; inset: 17%; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 0 0 .5px rgba(15,15,14,.22), 0 1px 2px rgba(15,15,14,.18), 0 3px 10px -2px rgba(15,15,14,.14); }
+.on-ink .holo-gl { box-shadow: 0 0 0 .5px rgba(255,255,255,.25), 0 2px 12px -2px rgba(0,0,0,.6); }
+.holo-gl canvas { width: 100%; height: 100%; display: block; }
+.seal--gl .holo { display: none; }
+/* v3.1: tilt real del sticker; lo escribe holo.js con el mismo ángulo que mueve la luz */
+button.seal--gl, button.seal--gl:hover { transform: perspective(520px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: none; will-change: transform; }
+.no-holo-gl .seal--gl .holo { display: block; }
+.no-holo-gl .holo-gl { display: none; }
+
+/* v3.5 (designer @ acre gen 2, 26/11/2026 · aprobado por Seba: "amo, me encanta"): el sello grande dentro del acta de autoría.
+   Va arriba a la izquierda, antes del eyebrow. Es un <div> (no reabre nada). El anillo deja ~8% de aire en la caja:
+   el margen negativo alinea el borde del anillo con el texto del acta. El acta necesita max-height: min(90vh, 900px). */
+.seal.seal--acta { --s: 184px; margin: calc(var(--s) * -.08) 0 6px calc(var(--s) * -.08); cursor: default; }
+@media (max-width: 520px) { .seal.seal--acta { --s: 148px; } }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   EL CIERRE · footer 9 + acta con franja de vinilo (v3.6 · elegido por Seba el 26/11/2026: "ahí va")
+   arch @ acre gen 5. Lab: staging.shinesty-portfolio.pages.dev/work/f9/ y /hire-f9 (borrar antes de main).
+   Requiere: sello.css + holo.js v3.5 (el sello) y vinilo.js (la línea y la franja del acta).
+   Estructura: entre los rieles de la grilla (--rl / --rw, los mide el script del SNIPPET_CIERRE), una LÍNEA
+   gorda de vinilo arriba y un bloque negro con la firma directo sobre el negro; cierra en squircle sobre la crema.
+   Seba lo afinó en vivo: línea 18px (14 celu), negro bajo (aire 38/44), sticker 100px (88 celu), curva casi squircle.
+   ───────────────────────────────────────────────────────────────────────────── */
+.ft { position: relative; overflow: hidden; }
+.ft .slot { width: var(--s, 84px); height: var(--s, 84px); position: relative; z-index: 2; flex: none; }
+.ft .slot .seal { position: absolute; inset: 0; }
+.ft .sign { font: 500 10.5px/1.6 var(--mono, 'Geist Mono', ui-monospace, monospace); letter-spacing: .2em; text-transform: uppercase; color: var(--soft, #58585A); margin: 0; }
+.ft .meta { font: 400 10px/1.6 var(--mono, 'Geist Mono', ui-monospace, monospace); letter-spacing: .16em; color: var(--mute, #A6A6A2); }
+.ft .socials { display: flex; align-items: center; gap: 18px; }
+.ft .socials a { display: block; width: 17px; height: 17px; color: var(--soft); transition: color 300ms, transform 300ms cubic-bezier(.16,1,.3,1); }
+.ft .socials a:hover { color: var(--text); transform: translateY(-2px); }
+.ft .socials svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+.ft .on-ink .sign { color: #E9E9E4; }
+.ft .on-ink .meta { color: #8E8E89; }
+.ft .on-ink .socials a { color: #B9B9B4; }
+.ft .on-ink .socials a:hover { color: #fff; }
+
+.vinilo-gl { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.vinilo-gl canvas { width: 100%; height: 100%; display: block; }
+.no-vinilo-gl .vinilo-gl { background: linear-gradient(112deg, #E9EAF0, #F6E3EE 30%, #E3F1EA 55%, #E4E8F8 75%, #EDEDF2); }
+
+/* el cierre (footer 9) */
+/* Seba (26/11): con grilla (hire, /work → atributo data-rails) el cierre va entre los rieles, en squircle, y abajo asoma la crema.
+   Sin grilla (nube-partner, companion, puffy, OMNIAIR) es el MISMO diseño de lado a lado, sin caja: si no, queda raro. */
+.ft--close { background: transparent; }
+.ft--close[data-rails] { padding-bottom: 26px; }
+.ft--close .panel { position: relative; width: 100%; background: #0F0F0E; overflow: hidden; isolation: isolate; }
+.ft--close[data-rails] .panel { margin-left: var(--rl, auto); margin-right: auto; width: var(--rw, min(calc(100% - 32px), 1200px));
+  border-radius: 0 0 56px 56px; }
+@supports (corner-shape: squircle) { .ft--close[data-rails] .panel { border-radius: 0 0 104px 104px; corner-shape: squircle; } }
+.ft--close .line { position: relative; height: 9px; }   /* gen 8 (Seba 27/11): la mitad, comida desde arriba; el bloque de color no cambia */
+.ft--close .slot { --s: 100px; } .ft--close .slot .seal { --s: 100px !important; }   /* Seba: el sticker un poco más grande */
+.ft--close .row { position: relative; z-index: 2; display: flex; align-items: center; gap: 24px; padding: 38px clamp(22px, 4vw, 56px) 44px; }
+.ft--close:not([data-rails]) .row { max-width: 1200px; margin: 0 auto; }   /* de lado a lado: el contenido alineado al de la página */
+.ft--close .sign-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Seba (26/11): como OMNIAIR, sello + firma + redes como UN grupo centrado (no sello a la izquierda y redes a la derecha) */
+.ft--close .row { justify-content: center; }
+.ft--close .socials { margin-left: 10px; }
+@media (max-width: 640px) {
+  .ft--close[data-rails] .panel { border-radius: 0 0 34px 34px; }
+  @supports (corner-shape: squircle) { .ft--close[data-rails] .panel { border-radius: 0 0 60px 60px; } }
+  .ft--close .row { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "seal sign" "seal socials"; column-gap: 16px; row-gap: 12px; padding: 26px 18px 34px; }
+  .ft--close .slot, .ft--close .slot .seal { --s: 88px !important; }
+  .ft--close .line { height: 7px; }
+  .ft--close .slot { grid-area: seal; } .ft--close .sign-block { grid-area: sign; align-self: start; } .ft--close .socials { grid-area: socials; align-self: end; }
+  .ft--close .row { grid-template-rows: minmax(0, 1fr) auto; row-gap: 4px; align-items: stretch; }   /* gen 8: la firma al ras del borde de arriba del sello, las redes al ras del de abajo */
+  .ft--close .socials { margin-left: 0; gap: 20px; }
+  .ft--close .sign { font-size: 9.5px; letter-spacing: .14em; }
+}
+
+/* el acta: franja de vinilo de borde a borde arriba, el sello grande en su recorte (clase acta--franja en .acta-modal) */
+.acta-modal .vinilo-gl { border-radius: inherit; overflow: hidden; }
+.acta-modal.acta--franja { padding-top: 0; }
+.acta-modal.acta--franja .acta-band { position: relative; margin: 0 calc(-1 * clamp(26px, 3.4vw, 40px)) 22px; padding: 22px clamp(26px, 3.4vw, 40px); display: flex; align-items: center; }
+.acta-modal.acta--franja .acta-band .seal--acta { position: relative; z-index: 2; margin: 0; }
+.acta-modal.acta--franja .close { z-index: 3; background: rgba(250,250,247,.9); }
+
+/* ── rúbrica: cierre nativo (la página ya tiene su bloque de cierre: companion celeste, puffy/OMNIAIR azul noche) ──
+   La línea de vinilo va en el borde de arriba de ESE bloque (.ft-line, primer hijo, el bloque con position: relative)
+   y el sello + la firma van sobre su color: nada de negro. Footer con clase is-native. */
+.ft-line { position: absolute; left: 0; right: 0; top: 0; height: 9px; z-index: 1; pointer-events: none; }
+.ft--close.is-native .panel { background: transparent; }
+.ft--close.is-native .line { display: none; }
+.ft--close.is-native .row { padding-top: 30px; }
+@media (max-width: 640px) { .ft-line { height: 7px; } }
+
+/* v3.5: con el sello grande el acta necesita más alto */
+.acta-modal { max-height: min(90vh, 900px); }
 </style>
 </head>
 <body>
@@ -854,7 +1065,7 @@ button.seal{display:block;padding:0;border:0;background:none;cursor:pointer;bord
 
 </main>
 
-<footer class="site-foot">
+<footer class="site-foot on-ink">
   <div class="wrap">
     <div class="grid ft-main">
       <p class="ft-sign">Just buckit<span class="dotc">.</span></p>
@@ -865,6 +1076,10 @@ button.seal{display:block;padding:0;border:0;background:none;cursor:pointer;bord
             <li><a href="https://github.com/geheime/bucket">GitHub</a></li>
             <li><a href="https://github.com/geheime/bucket/releases/latest">Releases</a></li>
             <li><a href="https://github.com/geheime/bucket#readme">README</a></li>
+          </ul>
+          <p class="ft-h ft-h2">Contributors</p>
+          <ul>
+            <li><a href="https://github.com/tomillo">@tomillo</a></li>
           </ul>
         </div>
         <div>
@@ -880,12 +1095,12 @@ button.seal{display:block;padding:0;border:0;background:none;cursor:pointer;bord
     <div class="ft-base">
       <a class="brand" href="#top" aria-label="Bucket, back to top"><span>bucket<span class="dotc">.</span></span></a>
       <div class="foot">
-        <button type="button" class="seal" id="seal-btn" aria-haspopup="dialog" aria-label="See the authorship record of the signature">
+        <button type="button" class="seal seal--micro seal--gl" style="--s:84px" id="seal-btn" aria-haspopup="dialog" aria-label="See the authorship record of the signature">
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <defs><path id="sealpath" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs>
             <text class="ring-text"><textPath href="#sealpath" startOffset="0%">Authorship record · Verified on Bitcoin · </textPath></text>
           </svg>
-          <span class="core" aria-hidden="true"></span><span class="core-glass" aria-hidden="true"></span>
+          <span class="holo" aria-hidden="true"><span class="holo__diff"></span><span class="holo__grate"></span><span class="holo__emblem"><i>BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST BAST</i></span><span class="holo__spec"></span><span class="holo__spark"></span><span class="holo__spark2"></span><span class="holo__frost"></span></span><span class="holo-gl" aria-hidden="true"></span>
         </button>
         <div class="sign-block">
           <p class="sign">— Designed by Humans · Built by Intelligence</p>
@@ -898,8 +1113,11 @@ button.seal{display:block;padding:0;border:0;background:none;cursor:pointer;bord
 
 <!-- Record of authorship — what the seal opens (canonical BAST footer) -->
 <div class="acta-backdrop" id="acta-backdrop"></div>
-<div class="acta-modal" id="acta-modal" role="dialog" aria-modal="true" aria-labelledby="acta-firma">
-  <button type="button" class="close" id="acta-close" aria-label="Close">×</button>
+<div class="acta-modal acta--franja" id="acta-modal" role="dialog" aria-modal="true" aria-labelledby="acta-firma">
+  <button type="button" class="close" id="acta-close" aria-label="Close">×</button><div class="acta-band"><div class="vinilo-gl" data-hole=".seal--acta" data-gap="12" data-unit="150" aria-hidden="true"></div><div class="seal seal--micro seal--gl seal--acta" aria-hidden="true">
+  <svg viewBox="0 0 120 120"><defs><path id="p-acta" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs><text class="ring-text"><textPath href="#p-acta">Authorship record · Verified on Bitcoin · </textPath></text></svg>
+  <span class="holo-gl"></span>
+</div></div>
   <span class="eyebrow">Record of authorship</span>
   <p class="firma" id="acta-firma">— Designed by Humans · Built by Intelligence</p>
   <p>The studio's signature. It exists as a deliberate replacement for the credit AI tools auto-generate in their place — it claims human direction over assisted execution. Adopted as a formal convention of the studio in May 2026.</p>
@@ -1030,8 +1248,6 @@ the paste.
     rv.forEach(function(el){ io.observe(el); });
   } else rv.forEach(function(el){ el.classList.add('in'); });
 
-  var core = document.querySelector('.seal .core');
-  if (core && !matchMedia('(prefers-reduced-motion: reduce)').matches && window.CSS && CSS.registerProperty){ core.style.animation = 'foilCycle 9s linear infinite'; }
   var btn = document.getElementById('seal-btn'), modal = document.getElementById('acta-modal'), back = document.getElementById('acta-backdrop'), close = document.getElementById('acta-close');
   var lastFocus = null;
   function open(){ lastFocus = document.activeElement; modal.classList.add('is-open'); back.classList.add('is-open'); document.body.style.overflow='hidden'; close.focus(); }
@@ -1404,6 +1620,461 @@ the paste.
     var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting && !seen){ seen = true; io.disconnect(); setTimeout(function(){ if (!touched) story(); }, 400); } }); }, {threshold:.45});
     io.observe(stage);
   }
+})();
+</script>
+<script id="sello-holo-js">
+/* SELLO HOLOGRÁFICO BAST — motor v3.5, rejilla de difracción (designer @ acre gen 1 · v3.5 gen 2, 26/11/2026)
+   Por qué un shader: el CSS no puede hacer "plata hasta que pega la luz". La física (scouts 26/11):
+   el color de un foil sale de una rejilla de difracción; con luz difusa se promedia a GRIS PLATA y el
+   arcoíris aparece solo en una banda angosta cuando coinciden luz, rejilla y ojo:
+     d · (sin θm − sin θi) = m·λ   →   λ = d · |T·L − T·V| / m   (Zucconi, "CD-ROM shader")
+   El truco de los sellos de seguridad: la trama BAST lleva la rejilla girada 90° respecto del fondo,
+   así se prende cuando el fondo se apaga (contrafase real, no un degradé corrido).
+   Reglas de movimiento: NO hay animación propia. Quieto = quieto y plateado. Reacciona a puntero,
+   scroll y giroscopio. Un solo contexto WebGL para todos los sellos; dibuja solo si algo cambió.
+   Uso: <span class="holo-gl"></span> dentro de .seal. Sin WebGL → queda el CSS de abajo. */
+(function () {
+  var hosts = [].slice.call(document.querySelectorAll('.holo-gl'));
+  if (!hosts.length) return;
+
+  var gl, glc = document.createElement('canvas');
+  try { gl = glc.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false }); } catch (e) {}
+  if (!gl) { document.documentElement.classList.add('no-holo-gl'); return; }
+
+  var VS = 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
+  var FS = [
+    'precision highp float;',
+    'varying vec2 v;',
+    'uniform vec2 uRes;uniform vec2 uTilt;uniform sampler2D uText;uniform float uCell;uniform float uGain;',
+    'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+    // longitud de onda (nm) → RGB, aproximación por tramos
+    'vec3 spec(float w){vec3 c;',
+    ' if(w<440.)c=vec3(-(w-440.)/60.,0.,1.);else if(w<490.)c=vec3(0.,(w-440.)/50.,1.);',
+    ' else if(w<510.)c=vec3(0.,1.,-(w-510.)/20.);else if(w<580.)c=vec3((w-510.)/70.,1.,0.);',
+    ' else if(w<645.)c=vec3(1.,-(w-645.)/65.,0.);else c=vec3(1.,0.,0.);',
+    ' return clamp(c,0.,1.)*smoothstep(380.,430.,w)*(1.-smoothstep(680.,760.,w));}',
+    'void main(){',
+    ' vec2 p=v*2.-1.;float r=length(p);',
+    ' float aa=2.5/uRes.x;float alpha=1.-smoothstep(1.-aa,1.,r);',
+    ' if(alpha<=0.){gl_FragColor=vec4(0.);return;}',
+    ' vec2 px=vec2(1.)/uRes;',
+    ' float m=texture2D(uText,v).r;',
+    ' float mx=texture2D(uText,v+vec2(px.x,0.)).r-texture2D(uText,v-vec2(px.x,0.)).r;',
+    ' float my=texture2D(uText,v+vec2(0.,px.y)).r-texture2D(uText,v-vec2(0.,px.y)).r;',
+    ' vec3 P=vec3(p,0.);',
+    // v3.1: luz más lejos = banda más recta (diagonal), no elipses
+    ' vec3 Lp=vec3(-uTilt.x*2.6,-uTilt.y*2.6,2.2);',   // la luz se corre al revés de la inclinación
+    ' vec3 Ep=vec3(0.,0.,4.);',
+    ' vec3 L=normalize(Lp-P),V=normalize(Ep-P),H=normalize(L+V);',
+    ' vec3 N=normalize(vec3(-mx*.9,-my*.9,1.));',   // plano: el volumen lo da el tilt real, no un domo pintado
+    // rejilla: fondo a 112°, texto a 22° (girada 90°)
+    ' float ang=mix(1.9548,0.3840,m);vec3 T=vec3(cos(ang),sin(ang),0.);',
+    // v3.1: UN lado y UN orden → gris, la luz y un solo arcoíris (antes abs() + 3 órdenes = dos elipses)
+    // + paso de rejilla que varía a lo largo del disco: el color es UNA banda diagonal que cruza, no un disco lleno
+    ' float u=dot(T,L)-dot(T,V)+.4*dot(T.xy,p);',
+    ' vec3 ir=spec(u*2300.)*.95;',
+    ' float il=max(ir.r,max(ir.g,ir.b));',
+    // plata cepillada: la base que domina
+    ' vec2 q=vec2(dot(p,vec2(.92,.39)),dot(p,vec2(-.39,.92)));',
+    ' float br=hash(vec2(floor(q.x*uRes.x*.35),floor(q.y*7.)))-.5;',
+    ' float ndh=max(dot(N,H),0.);',
+    ' float broad=pow(ndh,6.),glare=pow(ndh,70.);',
+    ' vec3 silver=vec3(.765,.78,.808)*(.80+.28*broad)+br*.035;',
+    ' silver*=1.-m*.06;',                                  // la tinta de la trama apenas más oscura en reposo
+    // v3.2: la física sola da un arcoíris finito y casi todo gris (feedback Seba). Composición dirigida:
+    // una rampa diagonal  gris → LUZ → ARCOÍRIS ancho → gris  que se desliza con el ángulo.
+    // La trama BAST lleva la misma rampa corriendo AL REVÉS (contrafase): se prende cuando el fondo está gris.
+    ' vec2 D=vec2(-.37,.93);float s=dot(p,D);',
+    ' float o=-uTilt.x*2.1+uTilt.y*1.1;',
+    // v3.4: al revés — color casi todo, gris una franja angosta. Ciclo de 2.6: luz en 0, gris en la costura (±1.3)
+    ' float xb=mod(s-o+1.3,2.6)-1.3, xt=mod(-s-o*1.1+1.45,2.6)-1.3;',
+    ' float gb=exp(-pow((1.3-abs(xb))/.34,2.)), gt=exp(-pow((1.3-abs(xt))/.34,2.));',
+    ' float tb=xb, tt=xt;',
+    // v3.3: no franjas de espectro: una MANCHA tornasolada dentro de una zona recta (feedback Seba)
+    ' float bb=1.-gb, bt=1.-gt;',
+    ' float t=mix(tb,tt,m), band=mix(bb,bt,m);',
+    ' float a=dot(p,vec2(.93,.37));',                     // a lo largo de la zona
+    ' float hh=.18*t+.34*a+.10*sin(a*2.6+t*1.9)+o*.22;',  // tono que deriva suave en 2D, sin orden de arcoíris
+    ' vec3 rb=.5+.5*cos(6.2832*(hh+vec3(0.,.33,.67)));',
+    ' vec3 pastel=mix(vec3(.97,.97,.99),rb,.42+.18*m);',
+    ' float lite=exp(-xb*xb/.10)*(1.-m*.6);',            // luz más ancha y suave: menos durita
+    ' vec3 col=mix(silver,pastel*(.96+.06*broad),band*.78);',
+    ' col=mix(col,vec3(1.),lite*.55);',
+    // destellos: celdas con su propia normal, titilan solo en su ángulo
+    ' vec2 cell=floor(v*uRes/uCell);float h=hash(cell);',
+    ' vec3 cn=normalize(vec3((hash(cell+1.7)-.5)*1.1,(hash(cell+4.1)-.5)*1.1,1.));',
+    ' float sp=pow(max(dot(cn,H),0.),700.)*step(.86,h);',
+    ' col+=vec3(sp*.9)+vec3(glare*.15);',
+    // borde: bisel y esmerilado lavado
+    ' col=mix(col,vec3(1.),smoothstep(.90,1.,r)*.12);',   // v3.1: sin lavado de domo, solo el canto
+    ' col-=smoothstep(.965,.99,r)*.08;',
+    ' gl_FragColor=vec4(clamp(col,0.,1.)*alpha,alpha);}'
+  ].join('\n');
+
+  function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+  // v3.6.1 (acre gen 8): el setup de GL es una función para poder rearmarlo si Safari quita el contexto.
+  var prog, buf, aLoc, U = {};
+  function initGL() {
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('link');
+    gl.useProgram(prog);
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+    U = {}; ['uRes', 'uTilt', 'uText', 'uCell', 'uGain'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  }
+  try { initGL(); }
+  catch (e) { console.warn('holo', e); document.documentElement.classList.add('no-holo-gl'); return; }
+  glc.addEventListener('webglcontextlost', function (e) { e.preventDefault();   // v3.6.1: Safari quitó el contexto
+    if (items.some(function (it) { return it.vis && !it.__painted; })) document.documentElement.classList.add('no-holo-gl'); });
+  glc.addEventListener('webglcontextrestored', function () {
+    try { initGL(); } catch (e) { return; }
+    document.documentElement.classList.remove('no-holo-gl');
+    items.forEach(function (it) { it.tex = null; it.css = 0; it.key = ''; it.drawn = ''; layout(it); });
+    kick();
+  });
+
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+
+  // la trama BAST: un canvas 2D blanco sobre negro, girado -22°
+  function textMask(w, h, cssSize) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+    var fs = Math.max(4, cssSize * 0.085) * DPR;              // más grande que la v2 (pedido de Seba)
+    x.font = '700 ' + fs + 'px "Geist Mono", ui-monospace, monospace'; x.fillStyle = '#fff'; x.textBaseline = 'middle';
+    x.translate(w / 2, h / 2); x.rotate(-22 * Math.PI / 180);
+    var line = Array(40).join('B A S T   '), lh = fs * 1.45, R = Math.hypot(w, h);
+    for (var y = -R, i = 0; y < R; y += lh, i++) x.fillText(line, -R + (i % 2) * fs * 2.4, y);
+    return c;
+  }
+
+  var items = hosts.map(function (host) {
+    var cv = document.createElement('canvas'); host.appendChild(cv);
+    return { host: host, seal: host.closest('.seal'), cv: cv, ctx: cv.getContext('2d'), tex: null, w: 0, h: 0, css: 0,
+      x: -0.15, y: 0.1, tx: -0.15, ty: 0.1, drawn: '', vis: false, sweep: 0 };
+  });
+
+  function layout(it) {
+    var css = it.host.offsetWidth;                                // offsetWidth: sin el tilt ni el scale del modal (BCR achicaba y re-texturaba)
+    if (!css || css === it.css) return;
+    it.css = css; it.w = it.h = Math.round(css * DPR);
+    it.cv.width = it.w; it.cv.height = it.h;
+    if (!it.tex) it.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, it.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textMask(it.w, it.h, css));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    it.drawn = '';
+  }
+
+  function draw(it) {
+    if (gl.isContextLost()) return;   // v3.6.1: sin contexto no se borra el último cuadro bueno
+    var key = it.x.toFixed(3) + ',' + it.y.toFixed(3) + ',' + it.w;
+    if (key === it.drawn) return; it.drawn = key;
+    if (glc.width < it.w || glc.height < it.h) { glc.width = Math.max(glc.width, it.w); glc.height = Math.max(glc.height, it.h); }
+    gl.viewport(0, 0, it.w, it.h);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.uniform1i(U.uText, 0);
+    gl.uniform2f(U.uRes, it.w, it.h); gl.uniform2f(U.uTilt, it.x, it.y);
+    gl.uniform1f(U.uCell, Math.max(2, 2 * DPR)); gl.uniform1f(U.uGain, .8);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    it.ctx.clearRect(0, 0, it.w, it.h);
+    it.ctx.drawImage(glc, 0, glc.height - it.h, it.w, it.h, 0, 0, it.w, it.h); it.__painted = true;
+  }
+
+  // ── el ángulo ──
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var px = null, py = null, gx = null, gy = null, g0 = null, raf = 0;
+  function clamp(v) { return v < -1 ? -1 : v > 1 ? 1 : v; }
+  addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { px = e.clientX; py = e.clientY; kick(); } }, { passive: true });
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('resize', function () { items.forEach(layout); kick(); }, { passive: true });
+  addEventListener('deviceorientation', function (e) {
+    if (e.gamma == null) return;
+    if (!g0) g0 = { b: e.beta, g: e.gamma };                    // la primera lectura es el "derecho"
+    gx = clamp((e.gamma - g0.g) / 16); gy = clamp((e.beta - g0.b) / 18); kick();
+  }, { passive: true });
+
+  function target(it) {
+    var r = it.host.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var k = (cy / innerHeight - 0.5) * 2;                         // -1 arriba … 1 abajo
+    var tx = -k * 0.85, ty = k * 0.35;                            // scrollear = inclinar (el celu sin mouse vive de esto)
+    if (px !== null) { tx = clamp((px - cx) / (innerWidth * 0.32)); ty = clamp((py - cy) / (innerHeight * 0.45)) * 0.7 + k * 0.15; }
+    if (gx !== null) { tx = clamp(tx * 0.4 + gx); ty = clamp(ty * 0.4 + gy); }
+    if (it.sweep) {                                               // un solo barrido al entrar en pantalla, y se queda quieto
+      var t = Math.min(1, (performance.now() - it.sweep) / 1400), e2 = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      tx = clamp(tx + Math.sin(e2 * Math.PI) * 0.9 * (1 - 2 * e2) * -1.0);
+      if (t >= 1) it.sweep = 0;
+    }
+    it.tx = tx; it.ty = ty;
+  }
+
+  function frame() {
+    raf = 0; var moving = false;
+    items.forEach(function (it) {
+      if (!it.vis || it.host.closest('.acta-modal:not(.is-open)')) return;   // v3.5: el sello del acta solo pinta con el acta abierta
+      layout(it); target(it);
+      var dx = it.tx - it.x, dy = it.ty - it.y;
+      it.x += dx * 0.22; it.y += dy * 0.22;                       // rápido: material que responde, no animación
+      if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002 || it.sweep) moving = true; else { it.x = it.tx; it.y = it.ty; }
+      // v3.1: el sticker se inclina hacia el puntero (la cara mira al mouse), ligero: ±8°
+      if (!reduce && it.seal) { it.seal.style.setProperty('--rx', (it.y * 16).toFixed(2) + 'deg'); it.seal.style.setProperty('--ry', (-it.x * 16).toFixed(2) + 'deg'); }
+      draw(it);
+    });
+    if (moving) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var it = items.find(function (i) { return i.host === e.target; });
+      if (e.isIntersecting && !it.vis && !reduce && !it.seen) { it.sweep = performance.now(); it.seen = true; }
+      it.vis = e.isIntersecting;
+    });
+    kick();
+  });
+  // v3.5: el que abre un popup con sello llama BASTholo.replay(popup) → el barrido se ve justo cuando aparece
+  window.BASTholo = { replay: function (root) {
+    items.forEach(function (it) { if (root && !root.contains(it.host)) return;
+      it.css = 0; it.drawn = ''; if (!reduce) { it.sweep = performance.now(); it.seen = true; } });
+    kick();
+  } };
+  var go = function () { items.forEach(function (it) { layout(it); io.observe(it.host); }); kick(); };
+  (document.fonts && document.fonts.load ? document.fonts.load('700 12px "Geist Mono"').then(go, go) : go());
+})();
+
+</script>
+<script id="sello-cierre-js">
+/* VINILO HOLOGRÁFICO — lab de footers (arch @ acre gen 5, 26/11/2026)
+   El mismo material que el sello v3.4 (holo.js: plata, mancha tornasolada en zonas diagonales, trama BAST en
+   contrafase), pero en un rectángulo: el footer entero (o una franja) como un vinilo de seguridad.
+   Opcional: un agujero circular recortado (data-hole = selector del hueco) donde se apoya el sello.
+   Uso: <div class="vinilo-gl" data-hole=".slot" data-gap="12" data-unit="150"></div> dentro de un ancestro posicionado.
+   Lab: no es fuente única. Si se elige, se integra a acre/sello/. */
+(function () {
+  var hosts = [].slice.call(document.querySelectorAll('.vinilo-gl'));
+  if (!hosts.length) return;
+  var gl, glc = document.createElement('canvas');
+  try { gl = glc.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false }); } catch (e) {}
+  if (!gl) { document.documentElement.classList.add('no-vinilo-gl'); return; }
+
+  var VS = 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
+  var FS = [
+    'precision highp float;',
+    'varying vec2 v;',
+    'uniform vec2 uRes;uniform vec2 uTilt;uniform sampler2D uText;uniform float uCell;uniform float uUnit;uniform vec3 uHole;uniform float uDpr;',
+    'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+    'void main(){',
+    ' vec2 pix=v*uRes;',
+    ' vec2 p=(pix-uRes*.5)/uUnit;',
+    // el agujero: alfa 0 adentro, canto con sombra afuera (vinilo cortado, con espesor)
+    ' float alpha=1.;float dh=1e5;',
+    ' if(uHole.z>0.){dh=length(pix-uHole.xy)-uHole.z;alpha=smoothstep(0.,1.5*uDpr,dh);}',
+    ' if(alpha<=0.){gl_FragColor=vec4(0.);return;}',
+    ' vec2 px=vec2(1.)/uRes;',
+    ' float m=texture2D(uText,v).r;',
+    ' float mx=texture2D(uText,v+vec2(px.x,0.)).r-texture2D(uText,v-vec2(px.x,0.)).r;',
+    ' float my=texture2D(uText,v+vec2(0.,px.y)).r-texture2D(uText,v-vec2(0.,px.y)).r;',
+    ' vec3 P=vec3(p,0.);',
+    ' vec3 Lp=vec3(-uTilt.x*5.2,-uTilt.y*2.6,3.2);',
+    ' vec3 Ep=vec3(0.,0.,6.);',
+    ' vec3 L=normalize(Lp-P),V=normalize(Ep-P),H=normalize(L+V);',
+    ' vec3 N=normalize(vec3(-mx*.9,-my*.9,1.));',
+    ' vec2 q=vec2(dot(p,vec2(.92,.39)),dot(p,vec2(-.39,.92)));',
+    ' float br=hash(vec2(floor(q.x*uUnit*.35),floor(q.y*7.)))-.5;',
+    ' float ndh=max(dot(N,H),0.);',
+    ' float broad=pow(ndh,6.),glare=pow(ndh,70.);',
+    ' vec3 silver=vec3(.765,.78,.808)*(.80+.28*broad)+br*.035;',
+    ' silver*=1.-m*.06;',
+    ' vec2 D=vec2(-.37,.93);float s=dot(p,D);',
+    ' float o=-uTilt.x*2.1+uTilt.y*1.1;',
+    ' float xb=mod(s-o+1.3,2.6)-1.3, xt=mod(-s-o*1.1+1.45,2.6)-1.3;',
+    ' float gb=exp(-pow((1.3-abs(xb))/.34,2.)), gt=exp(-pow((1.3-abs(xt))/.34,2.));',
+    ' float bb=1.-gb, bt=1.-gt;',
+    ' float t=mix(xb,xt,m), band=mix(bb,bt,m);',
+    ' float a=dot(p,vec2(.93,.37));',
+    ' float hh=.18*t+.34*a+.10*sin(a*2.6+t*1.9)+o*.22;',
+    ' vec3 rb=.5+.5*cos(6.2832*(hh+vec3(0.,.33,.67)));',
+    ' vec3 pastel=mix(vec3(.97,.97,.99),rb,.42+.18*m);',
+    ' float lite=exp(-xb*xb/.10)*(1.-m*.6);',
+    ' vec3 col=mix(silver,pastel*(.96+.06*broad),band*.78);',
+    ' col=mix(col,vec3(1.),lite*.55);',
+    ' vec2 cell=floor(pix/uCell);float h=hash(cell);',
+    ' vec3 cn=normalize(vec3((hash(cell+1.7)-.5)*1.1,(hash(cell+4.1)-.5)*1.1,1.));',
+    ' float sp=pow(max(dot(cn,H),0.),700.)*step(.86,h);',
+    ' col+=vec3(sp*.9)+vec3(glare*.15);',
+    // canto del corte: una línea de luz y una sombra, como un vinilo de verdad
+    ' if(uHole.z>0.){float e=dh/uDpr;col=mix(col,vec3(1.),exp(-pow(e-1.2,2.)/.8)*.55);col*=1.-exp(-pow(e-3.5,2.)/6.)*.10;}',
+    ' gl_FragColor=vec4(clamp(col,0.,1.)*alpha,alpha);}'
+  ].join('\n');
+
+  function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+  // v3.6.1 (acre gen 8): el setup de GL es una función para poder rearmarlo si Safari quita el contexto.
+  var prog, buf, aLoc, U = {};
+  function initGL() {
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('link');
+    gl.useProgram(prog);
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+    U = {}; ['uRes', 'uTilt', 'uText', 'uCell', 'uUnit', 'uHole', 'uDpr'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  }
+  try { initGL(); }
+  catch (e) { console.warn('vinilo', e); document.documentElement.classList.add('no-vinilo-gl'); return; }
+  glc.addEventListener('webglcontextlost', function (e) { e.preventDefault();   // v3.6.1: Safari quitó el contexto
+    if (true) document.documentElement.classList.add('no-vinilo-gl'); });
+  glc.addEventListener('webglcontextrestored', function () {
+    try { initGL(); } catch (e) { return; }
+    document.documentElement.classList.remove('no-vinilo-gl');
+    items.forEach(function (it) { it.tex = null; it.css = 0; it.key = ''; it.drawn = ''; layout(it); });
+    kick();
+  });
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+
+  // trama BAST a tamaño fijo (la del sello de 84px: ~7px), girada -22°, en todo el vinilo
+  function textMask(w, h) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+    var fs = 7.4 * DPR;
+    x.font = '700 ' + fs + 'px "Geist Mono", ui-monospace, monospace'; x.fillStyle = '#fff'; x.textBaseline = 'middle';
+    x.translate(w / 2, h / 2); x.rotate(-22 * Math.PI / 180);
+    var R = Math.hypot(w, h), n = Math.ceil(2 * R / (fs * 6)) + 2, line = Array(n).join('B A S T   '), lh = fs * 1.45;
+    for (var y = -R, i = 0; y < R; y += lh, i++) x.fillText(line, -R + (i % 2) * fs * 2.4, y);
+    return c;
+  }
+
+  var items = hosts.map(function (host) {
+    var cv = document.createElement('canvas'); host.appendChild(cv);
+    return { host: host, cv: cv, ctx: cv.getContext('2d'), tex: null, w: 0, h: 0, key: '', hole: [0, 0, 0],
+      unit: +(host.dataset.unit || 150), gap: +(host.dataset.gap || 12),
+      slot: host.dataset.hole ? (host.closest('[data-hole-scope]') || host.parentElement).querySelector(host.dataset.hole) : null,
+      x: -0.15, y: 0.1, tx: -0.15, ty: 0.1, drawn: '', vis: false, sweep: 0, seen: false };
+  });
+
+  function off(el) { var x = 0, y = 0; while (el) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; }
+  function layout(it) {
+    // medidas de layout (offset*), no de pantalla: el tilt del sello y el scale del modal no mueven el agujero
+    var W = it.host.offsetWidth, Hh = it.host.offsetHeight;
+    if (it.slot) {
+      var o = off(it.slot), oh = off(it.host), cx = o[0] - oh[0] + it.slot.offsetWidth / 2, cy = o[1] - oh[1] + it.slot.offsetHeight / 2;
+      it.hole = [cx * DPR, (Hh - cy) * DPR, (it.slot.offsetWidth / 2 + it.gap) * DPR];
+    }
+    var key = W + 'x' + Hh;
+    if (!W || !Hh || key === it.key) { it.drawn = ''; return; }
+    it.key = key; it.w = Math.round(W * DPR); it.h = Math.round(Hh * DPR);
+    it.cv.width = it.w; it.cv.height = it.h;
+    if (!it.tex) it.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, it.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textMask(it.w, it.h));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    it.drawn = '';
+  }
+
+  function draw(it) {
+    if (gl.isContextLost()) return;   // v3.6.1: sin contexto no se borra el último cuadro bueno
+    var key = it.x.toFixed(3) + ',' + it.y.toFixed(3) + ',' + it.w + ',' + it.h + ',' + it.hole.join(',');
+    if (key === it.drawn || !it.w) return; it.drawn = key;
+    if (glc.width < it.w || glc.height < it.h) { glc.width = Math.max(glc.width, it.w); glc.height = Math.max(glc.height, it.h); }
+    gl.viewport(0, 0, it.w, it.h);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, it.tex); gl.uniform1i(U.uText, 0);
+    gl.uniform2f(U.uRes, it.w, it.h); gl.uniform2f(U.uTilt, it.x, it.y);
+    gl.uniform1f(U.uCell, Math.max(2, 2 * DPR)); gl.uniform1f(U.uUnit, it.unit * DPR); gl.uniform1f(U.uDpr, DPR);
+    gl.uniform3f(U.uHole, it.hole[0], it.hole[1], it.hole[2]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    it.ctx.clearRect(0, 0, it.w, it.h);
+    it.ctx.drawImage(glc, 0, glc.height - it.h, it.w, it.h, 0, 0, it.w, it.h); it.__painted = true;
+  }
+
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var px = null, py = null, gx = null, gy = null, g0 = null, raf = 0;
+  function clamp(v) { return v < -1 ? -1 : v > 1 ? 1 : v; }
+  addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { px = e.clientX; py = e.clientY; kick(); } }, { passive: true });
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('resize', function () { items.forEach(layout); kick(); }, { passive: true });
+  addEventListener('deviceorientation', function (e) {
+    if (e.gamma == null) return;
+    if (!g0) g0 = { b: e.beta, g: e.gamma };
+    gx = clamp((e.gamma - g0.g) / 16); gy = clamp((e.beta - g0.b) / 18); kick();
+  }, { passive: true });
+
+  function target(it) {
+    var r = it.host.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var k = (cy / innerHeight - 0.5) * 2;
+    var tx = -k * 0.85, ty = k * 0.35;
+    if (px !== null) { tx = clamp((px - cx) / (innerWidth * 0.5)); ty = clamp((py - cy) / (innerHeight * 0.45)) * 0.7 + k * 0.15; }
+    if (gx !== null) { tx = clamp(tx * 0.4 + gx); ty = clamp(ty * 0.4 + gy); }
+    if (it.sweep) {
+      var t = Math.min(1, (performance.now() - it.sweep) / 1600), e2 = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      tx = clamp(tx + Math.sin(e2 * Math.PI) * 0.9 * (1 - 2 * e2) * -1.0);
+      if (t >= 1) it.sweep = 0;
+    }
+    it.tx = tx; it.ty = ty;
+  }
+
+  function frame() {
+    raf = 0; var moving = false;
+    items.forEach(function (it) {
+      if (!it.vis || it.host.closest('.acta-modal:not(.is-open)')) return;   // el del acta solo pinta abierto
+      layout(it); target(it);
+      var dx = it.tx - it.x, dy = it.ty - it.y;
+      it.x += dx * 0.22; it.y += dy * 0.22;
+      if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002 || it.sweep) moving = true; else { it.x = it.tx; it.y = it.ty; }
+      draw(it);
+    });
+    if (moving) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var it = items.find(function (i) { return i.host === e.target; });
+      if (e.isIntersecting && !it.vis && !reduce && !it.seen) { it.sweep = performance.now(); it.seen = true; }
+      it.vis = e.isIntersecting;
+    });
+    kick();
+  });
+  if (window.ResizeObserver) { var ro = new ResizeObserver(function () { items.forEach(layout); kick(); }); items.forEach(function (it) { ro.observe(it.host); }); }
+  window.BASTvinilo = { replay: function (root) {
+    items.forEach(function (it) { if (root && !root.contains(it.host)) return; it.key = ''; it.drawn = ''; if (!reduce) { it.sweep = performance.now(); it.seen = true; } });
+    kick();
+  } };
+  var go = function () { items.forEach(function (it) { layout(it); io.observe(it.host); }); kick(); };
+  (document.fonts && document.fonts.load ? document.fonts.load('700 12px "Geist Mono"').then(go, go) : go());
+})();
+
+/* con grilla (footer con data-rails: hire, /work) el cierre va entre los dos rieles (.framed .fv.l / .fv.r).
+   Sin data-rails no mide nada: el cierre va de lado a lado (cierre.css). */
+(function () {
+  var f = document.querySelector('.ft--close[data-rails]'); if (!f) return;
+  function m() {
+    var l = document.querySelector('.framed .fv.l'), r = document.querySelector('.framed .fv.r');
+    if (!l || !r) return;
+    var a = l.getBoundingClientRect().left, b = r.getBoundingClientRect().left;
+    if (!(b - a > 200)) return;
+    f.style.setProperty('--rl', Math.round(a) + 'px'); f.style.setProperty('--rw', Math.round(b - a) + 'px');
+  }
+  m(); addEventListener('resize', m); addEventListener('load', m);
+})();
+
+/* al abrir el acta, el sello grande y la franja hacen su barrido (sin tocar el open() de cada página) */
+(function () {
+  var m = document.getElementById('acta-modal'); if (!m) return;
+  new MutationObserver(function () {
+    if (m.classList.contains('is-open')) { window.BASTholo && BASTholo.replay(m); window.BASTvinilo && BASTvinilo.replay(m); }
+  }).observe(m, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 </body>
