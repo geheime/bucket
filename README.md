@@ -376,7 +376,7 @@ process and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Contributors
 
-- **[@tomillo](https://github.com/tomillo)**, Bucket's first contributor:
+- **[@tomillo](https://github.com/tomillo)**: first, an amazing contributor 😎💫
   - **0.5.1:** the bucket empties itself after pasting into apps that take files, and copied text can be pasted
     with the bucket.
   - **0.6.0:** the settings window, Spanish, open at login, the Claude Code skill installer and *Keep screenshots*.
