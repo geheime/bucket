@@ -78,8 +78,8 @@ final class Companion {
             self?.interrupt()
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self, !self.headless, self.onScreen, !self.panel.isOnActiveSpace else { return }
-            self.rebuildPanel()
+            guard let self, !self.headless, self.onScreen else { return }
+            if !self.panel.isOnActiveSpace { self.rebuildPanel(reason: "isOnActiveSpace false") } else { self.verifyOnScreenSoon() }
         }
     }
 
@@ -374,7 +374,7 @@ final class Companion {
         applyWindowFrame()
         if !headless {
             panel.orderFrontRegardless()
-            if !panel.isOnActiveSpace { rebuildPanel() }
+            if !panel.isOnActiveSpace { rebuildPanel(reason: "isOnActiveSpace false") } else { verifyOnScreenSoon() }
         }
         onScreen = true
         updateTimer()
@@ -382,14 +382,32 @@ final class Companion {
 
     /// A full-screen app coming and going can leave the window tied to a few Spaces despite `.canJoinAllSpaces`: it is
     /// ordered in but drawn on none the user is looking at, so the pill silently stops showing. A fresh window joins all Spaces again.
-    private func rebuildPanel() {
-        Logger(subsystem: "studio.bast.bucket", category: "spaces").notice("companion window off the active Space: rebuilt")
+    private func rebuildPanel(reason: String) {
+        Logger(subsystem: "studio.bast.bucket", category: "spaces").notice("companion window off the active Space: rebuilt (\(reason, privacy: .public))")
         panel.orderOut(nil)
         panel.contentView = nil
         panel = BucketPanel(size: CompanionPlacement.window)
         panel.contentView = host
         applyWindowFrame()
         panel.orderFrontRegardless()
+    }
+
+    /// `isOnActiveSpace` can say yes while the window server draws nothing. One runloop turn after ordering the window in,
+    /// ask the window server itself (never from the 60 Hz tick); if it is not on screen, rebuild once.
+    private func verifyOnScreenSoon() {
+        guard !headless else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.headless, self.onScreen, !self.windowServerHasPanelOnScreen() else { return }
+            self.rebuildPanel(reason: "window server: not on screen")
+        }
+    }
+
+    /// The window server's own answer: is this window in the on-screen list (the one it actually draws)?
+    private func windowServerHasPanelOnScreen() -> Bool {
+        let number = panel.windowNumber
+        guard number > 0 else { return false }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { ($0[kCGWindowNumber as String] as? Int) == number }
     }
 
     private func applyWindowFrame() {

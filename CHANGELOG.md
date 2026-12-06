@@ -3,6 +3,11 @@
 All notable changes to Bucket are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- The companion pill could follow the cursor on an invisible Space; Bucket now asks the window server whether it is on screen and rebuilds it if not.
+
 ## [0.6.0] - 2026-12-05
 
 Thanks to [@tomillo](https://github.com/tomillo), who built everything in this release.
