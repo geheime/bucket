@@ -114,8 +114,11 @@ public struct CopiedText: Equatable {
 /// for `public.png` when you type a dead-key accent, measured 12:37:21), and that must not empty the bucket.
 /// A paste is Cmd held down right now (Cmd+V), or a mouse click a moment ago (Edit > Paste, the context menu) with Option NOT down
 /// (Option is the accent key). Anything else is served but not counted.
+/// The click window is short because some apps read the image on their own about a second after you click in them: the Rex
+/// terminal did it 19 times in 14 days, 0.51 to 1.30 s after the click, and each one could empty the bucket (log 2026-12-09).
+/// A paste from a menu reads the clipboard as the menu closes, well inside the window.
 public enum PasteIntent {
-    public static let clickWindow: TimeInterval = 1.5
+    public static let clickWindow: TimeInterval = 0.4
 
     public static func counts(commandDown: Bool, optionDown: Bool, secondsSinceClick: TimeInterval) -> Bool {
         if commandDown { return true }
