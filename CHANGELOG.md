@@ -7,6 +7,7 @@ All notable changes to Bucket are documented here. The format follows
 
 ### Fixed
 - The companion pill could follow the cursor on an invisible Space; Bucket now asks the window server whether it is on screen and rebuilds it if not.
+- The bucket could empty itself when a terminal read the image on its own about a second after a click in its window; the click that counts as a paste (Edit > Paste, the context menu) is now 0.4 s instead of 1.5 s.
 
 ## [0.6.0] - 2026-12-05
 
