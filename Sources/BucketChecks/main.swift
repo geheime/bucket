@@ -1747,7 +1747,7 @@ do {
 
     func fresh() -> (NSPasteboard, Exporter) {
         let pb = NSPasteboard(name: .init("bucket-check-\(UUID())"))
-        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99) } // a real Cmd+V
+        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99, 99) } // a real Cmd+V
         return (pb, ex)
     }
     let a = shot("pa"), b = shot("pb"), c = shot("pc")
@@ -1835,7 +1835,7 @@ do {
     }
     do { // a file URL read without Cmd (a click, an app's own read) never counts
         let (pb, ex) = fresh(); defer { pb.releaseGlobally() }
-        ex.pasteIntent = { (false, false, 0.2) }
+        ex.pasteIntent = { (false, false, 0.2, 99) }
         var fired = 0
         ex.stage(batch, mode: .app, onPasted: { fired += 1 })
         for item in pb.pasteboardItems ?? [] { _ = item.data(forType: .fileURL) }
@@ -2046,7 +2046,7 @@ do {
     func spin() { RunLoop.main.run(until: Date().addingTimeInterval(0.15)) }
     func fresh() -> (NSPasteboard, Exporter) {
         let pb = NSPasteboard(name: .init("bucket-check-relayout-\(UUID())"))
-        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99) } // a real Cmd+V
+        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99, 99) } // a real Cmd+V
         return (pb, ex)
     }
     let batch = [shot("ra"), shot("rb")]
@@ -2496,17 +2496,19 @@ do {
     check("intent: an app reading the image on its own about a second after a click does not count (Rex, 0.51-1.30 s)", !I.counts(commandDown: false, optionDown: false, secondsSinceClick: 0.51) && !I.counts(commandDown: false, optionDown: false, secondsSinceClick: 0.95))
     check("intent: a recent click with Option down does not count", !I.counts(commandDown: false, optionDown: true, secondsSinceClick: 0.2))
     check("intent: a negative or broken time does not count", !I.counts(commandDown: false, optionDown: false, secondsSinceClick: -1))
-    check("intent: a file url read with Cmd down counts (Cmd+V into T3 Code)", I.countsFileURL(commandDown: true, secondsSinceActivation: 3))
-    check("intent: a file url read right after an activation does not count, even with Cmd down",
-          !I.countsFileURL(commandDown: true, secondsSinceActivation: 0.2) && I.countsFileURL(commandDown: true, secondsSinceActivation: I.activationWindow))
-    check("intent: a file url read without Cmd does not count", !I.countsFileURL(commandDown: false, secondsSinceActivation: .infinity))
+    check("intent: a file url read with Cmd down counts (Cmd+V into T3 Code)", I.countsFileURL(commandDown: true, secondsSinceActivation: 3, secondsSinceKeyDown: 99))
+    check("intent: a file url read right after an activation does not count, even with Cmd down, when the last key was before it (Cmd+Tab)",
+          !I.countsFileURL(commandDown: true, secondsSinceActivation: 0.2, secondsSinceKeyDown: 0.6) && I.countsFileURL(commandDown: true, secondsSinceActivation: I.activationWindow, secondsSinceKeyDown: 99))
+    check("intent: a fast Cmd+Tab then Cmd+V counts (key after the activation)", I.countsFileURL(commandDown: true, secondsSinceActivation: 0.3, secondsSinceKeyDown: 0.05))
+    check("intent: a file url read without Cmd does not count", !I.countsFileURL(commandDown: false, secondsSinceActivation: .infinity, secondsSinceKeyDown: 0))
+    check("intent: a file url read without Cmd never counts, even with a fresh key", !I.countsFileURL(commandDown: false, secondsSinceActivation: 0.3, secondsSinceKeyDown: 0.05))
 
     // An ignored request is served, and a fresh promise goes back so the real paste still asks.
     let root = tempDir(), lib = Library(root: root)
     let png = root.appendingPathComponent("a.png"); makePNG(at: png)
     let pb = NSPasteboard(name: NSPasteboard.Name("bucket-checks-\(UUID().uuidString)"))
     let ex = Exporter(library: lib, pasteboard: pb)
-    ex.pasteIntent = { (false, true, 99) } // Option held, no Cmd, no click: a dead-key accent
+    ex.pasteIntent = { (false, true, 99, 99) } // Option held, no Cmd, no click: a dead-key accent
     var pasted = 0
     ex.stage([fakeShot("a", path: png.path)], mode: .browser) { pasted += 1 }
     let held = false
