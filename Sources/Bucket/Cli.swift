@@ -46,7 +46,7 @@ enum Cli {
 
     /// Development subcommands (they write wherever they are told, or exist only to render and test). A release binary
     /// does not answer them unless `BUCKET_DEV=1`, so an agent allowed to run Bucket can only search.
-    static let devCommands: Set<String> = ["ingest", "render", "render-motion", "migrate", "motion-smoke", "companion-check", "companion-demo"]
+    static let devCommands: Set<String> = ["ingest", "render", "render-motion", "migrate", "motion-smoke", "companion-check", "companion-demo", "review"]
 
     static func run(_ command: String, _ args: [String], library: Library) -> Never {
         let dev = ProcessInfo.processInfo.environment["BUCKET_DEV"] == "1"
@@ -85,9 +85,45 @@ enum Cli {
             exit(CompanionCheck.run())
         case "companion-demo":
             CompanionDemo.run()
+        case "review":
+            guard let mov = args.first(where: { !$0.hasPrefix("--") }) else { fail("usage: review <video.mov> [--snapshot out.png]") }
+            let snap = args.firstIndex(of: "--snapshot").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1]) : nil }
+            reviewDemo(URL(fileURLWithPath: (mov as NSString).expandingTildeInPath), snapshot: snap)
         default:
-            fail("unknown command '\(command)' (" + (dev ? "ingest, render, render-motion, migrate, ocr, search, motion-smoke, companion-check, companion-demo" : "search, ocr --backfill") + ")")
+            fail("unknown command '\(command)' (" + (dev ? "ingest, render, render-motion, migrate, ocr, search, motion-smoke, companion-check, companion-demo, review" : "search, ocr --backfill") + ")")
         }
+    }
+
+    /// Opens the frame review on a video that already exists (a recording in the archive, say) and prints what it decided.
+    /// Reads the video only: nothing is written, moved or deleted.
+    /// `snapshot`: draws the window into that PNG after a moment and exits (the video itself draws black there).
+    private static func reviewDemo(_ video: URL, snapshot: URL?) -> Never {
+        guard FileManager.default.fileExists(atPath: video.path) else { fail("no such file: \(video.path)") }
+        let analysis: RecordingAnalysis
+        do { analysis = try RecordingProcessor.analyze(video) } catch { fail("could not read the video: \(error.localizedDescription)") }
+        print("samples \(analysis.times.count), automatic \(analysis.automatic.count), changed \(analysis.changed.count)")
+        let size = RecordingProcessor.videoSize(video) ?? CGSize(width: 16, height: 10)
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let review = FrameReview()
+        review.show(video: video, analysis: analysis, aspect: size.width / max(1, size.height), on: NSScreen.main, previousApp: nil) { d in
+            switch d {
+            case .discard: print("discard")
+            case .keep(let times, let byUser): print((byUser ? "chosen" : "automatic") + ": " + times.map { String(format: "%.2f", $0) }.joined(separator: " "))
+            }
+            exit(0)
+        }
+        if let snapshot {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                guard let view = review.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { fail("no window") }
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: snapshot)
+                print("snapshot \(snapshot.path)")
+                exit(0)
+            }
+        }
+        app.run()
+        exit(0)
     }
 
     /// Simulates a capture: screencapture leaves a fresh file in tmp, so we hand over a copy and never touch the source.

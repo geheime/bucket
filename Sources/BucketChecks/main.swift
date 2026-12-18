@@ -2479,8 +2479,100 @@ do {
         let failedRun = try? RecordingProcessor.process(captured: junk, region: .init(x: 0, y: 0, w: 1, h: 1), startedAt: Date().addingTimeInterval(2), ocr: false, library: lib)
         let after = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(Library.dayPath(t0)).path))?.count
         check("circuit: an unreadable video fails and leaves nothing in the archive", failedRun == nil && before == after && FileManager.default.fileExists(atPath: junk.path))
+
+        // Two passes with the review in between: analyze, then commit only what the user chose.
+        let two = tempDir().appendingPathComponent("two.mov")
+        if makeVideo(at: two, seconds: 4, size: CGSize(width: 640, height: 400), color: { $0 < 2 ? 0.05 : 0.95 }) {
+            let a = try? RecordingProcessor.analyze(two)
+            check("review: analyze reads the video and writes nothing", a != nil && FileManager.default.fileExists(atPath: two.path))
+            if let a {
+                check("review: one score per sample, the first is 0", a.scores.count == a.times.count && a.scores.first == 0)
+                check("review: the automatic choice is what process would paste", a.automatic.count >= 3 && a.automatic.first == 0 && a.automatic.last == a.times.count - 1)
+                check("review: the change at 2 s is the biggest score", a.scores.firstIndex(of: a.scores.max() ?? -1).map { abs(a.times[$0] - 2) < 0.3 } == true)
+                let t2 = Date().addingTimeInterval(10)
+                let picked = [a.times[1], a.times[1], a.times[a.times.count / 2]]   // a repeat counts once
+                let shot = try? RecordingProcessor.commit(captured: two, times: picked, duration: a.duration, region: .init(x: 0, y: 0, w: 640, h: 400),
+                                                          startedAt: t2, ocr: false, chosenByUser: true, library: lib)
+                let json = shot.flatMap { FileManager.default.contents(atPath: $0.recording!.sidecar) }.flatMap { try? JSONDecoder().decode(RecordingSidecar.self, from: $0) }
+                check("review: commit keeps exactly the chosen moments, in order", shot?.recording?.frames.count == 2 && json?.frames.map(\.t) == json?.frames.map(\.t).sorted())
+                check("review: the note says the user chose them, and that OCR was off", json?.note.contains("the user chose") == true && json?.note.contains("'text' is empty") == true)
+                check("review: the video moved into the archive", !FileManager.default.fileExists(atPath: two.path) && shot.map { FileManager.default.fileExists(atPath: $0.recording!.video) } == true)
+            }
+            let three = tempDir().appendingPathComponent("three.mov")
+            if makeVideo(at: three, seconds: 1, size: CGSize(width: 64, height: 40), color: { _ in 0.5 }) {
+                let t3 = Date().addingTimeInterval(20)
+                let none = try? RecordingProcessor.commit(captured: three, times: [], duration: 1, region: .init(x: 0, y: 0, w: 64, h: 40), startedAt: t3,
+                                                          ocr: false, chosenByUser: true, library: lib)
+                let dir = root.appendingPathComponent(Library.dayPath(t3)).appendingPathComponent(Library.makeID(t3))
+                check("review: no frames is refused, the video stays and no folder is made", none == nil && FileManager.default.fileExists(atPath: three.path)
+                      && !FileManager.default.fileExists(atPath: dir.path))
+            }
+        }
     }
     try? FileManager.default.removeItem(at: root)
+}
+
+// The review: what the window edits (pure)
+do {
+    // 12 samples, 1 s apart; the screen changes at 3 (a lot), 6 (a little) and 9 (a lot).
+    let level: [Double] = [0, 0, 0, 4, 4, 4, 5, 5, 5, 9, 9, 9]
+    let a = RecordingAnalysis(duration: 11.5, times: (0 ..< 12).map(Double.init), distance: { abs(level[$1] - level[$0]) / 10 })
+    check("analysis: scores are the change from the sample before", a.scores == [0, 0, 0, 0.4, 0, 0, 0.1, 0, 0, 0.4, 0, 0])
+    check("analysis: automatic, every change and changed agree when nothing is capped", a.automatic == [0, 3, 6, 9, 11] && a.everyChange == a.automatic && a.changed == a.automatic)
+
+    var s = FrameSelection(a)
+    check("selection: starts empty, at the first sample (manual first)", s.chosen.isEmpty && s.cursor == 0 && !s.canCommit && s.preset == FrameSelection.Preset.none)
+    s.apply(.automatic)
+    check("selection: Automatic fills in Bucket's choice", s.ordered == a.automatic && s.preset == .automatic)
+    s.go(4); s.toggle()
+    check("selection: Space on a new moment chooses it, and the preset light goes out", s.ordered == [0, 3, 4, 6, 9, 11] && s.preset == nil)
+    s.toggle()
+    check("selection: Space again drops it", s.ordered == a.automatic && s.preset == .automatic)
+    s.go(3); s.toggle()
+    check("selection: an automatic frame can be dropped", !s.chosen.contains(3))
+    s.apply(.none)
+    check("selection: None empties it, and then it cannot be committed", s.chosen.isEmpty && !s.canCommit && s.preset == FrameSelection.Preset.none)
+    s.apply(.everyChange)
+    check("selection: Every change", s.ordered == a.everyChange && s.canCommit)
+    s.go(99)
+    check("selection: the cursor stays inside", s.cursor == 11)
+    s.step(-20)
+    check("selection: stepping stops at the start", s.cursor == 0)
+    s.jumpChosen(true); let j1 = s.cursor; s.jumpChosen(true); let j2 = s.cursor
+    check("selection: ⇧→ jumps from chosen frame to chosen frame", j1 == 3 && j2 == 6)
+    s.go(11); s.jumpChosen(true)
+    check("selection: past the last chosen frame it stays", s.cursor == 11)
+    s.seek(fraction: 0.5)
+    check("selection: the timeline drag lands on the nearest sample", s.cursor == 6)  // 5.75 s: 6 is nearer than 5
+    s.seek(fraction: -3); let lo = s.cursor; s.seek(fraction: 7); let hi = s.cursor
+    check("selection: a drag outside the timeline is clamped", lo == 0 && hi == 11)
+    check("selection: positions on the timeline", s.position(0) == 0 && abs(s.position(11) - 11 / 11.5) < 1e-9)
+    s.remove(6)
+    check("selection: ✕ on the strip removes that frame", !s.chosen.contains(6) && s.orderedTimes == [0, 3, 9, 11])
+
+    // The hand-made cap: every sample is a change.
+    let many = RecordingAnalysis(duration: 60, times: (0 ..< 60).map(Double.init), distance: { _, _ in 0.5 })
+    check("analysis: automatic is capped at 12, every change at 24, changed is not", many.automatic.count == RecordingConfig.maxFrames
+          && many.everyChange.count == RecordingConfig.maxChosenFrames && many.changed.count == 60)
+    var full = FrameSelection(many)
+    full.go(0); full.toggle()
+    check("selection: choosing by hand from empty", full.ordered == [0])
+    full.apply(.everyChange)
+    full.go((0 ..< 60).first { !full.chosen.contains($0) }!)
+    let before = full.chosen
+    check("selection: past 24 a new frame is refused and nothing changes", !full.toggle() && full.chosen == before && full.isFull)
+    full.go(full.ordered[1])
+    check("selection: dropping one still works when full", full.toggle() && !full.isFull)
+
+    let empty = RecordingAnalysis(duration: 0, times: [], distance: { _, _ in 0 })
+    var e = FrameSelection(empty)
+    e.seek(fraction: 0.5); e.step(1)
+    check("selection: an empty analysis does nothing and cannot commit", e.cursor == 0 && !e.toggle() && !e.canCommit)
+
+    check("note: automatic recordings keep the old note", RecordingSidecar(video: "v", durationS: 1, region: .init(x: 0, y: 0, w: 1, h: 1), frames: [], ocr: true).note == RecordingSidecar.note
+          && RecordingSidecar(video: "v", durationS: 1, region: .init(x: 0, y: 0, w: 1, h: 1), frames: [], ocr: false).note == RecordingSidecar.noteOCROff)
+    check("note: chosen frames say so", RecordingSidecar(video: "v", durationS: 1, region: .init(x: 0, y: 0, w: 1, h: 1), frames: [], ocr: true, chosenByUser: true).note == RecordingSidecar.noteChosen)
+    check("review copy: the button counts", FrameReviewCopy.commit(1) == "Add 1 frame to the bucket" && FrameReviewCopy.commit(5) == "Add 5 frames to the bucket")
 }
 
 

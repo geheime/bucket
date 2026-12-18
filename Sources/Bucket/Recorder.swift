@@ -1,16 +1,17 @@
 import AppKit
 import BucketCore
 
-/// Screen recording: pick a region, run `screencapture -v -R… -k -x`, show the pill, stop or cancel, and hand the .mov to the
-/// background circuit. Knows nothing about the bucket: it reports through the closures.
+/// Screen recording: pick a region, run `screencapture -v -R… -k -x`, show the pill, stop or cancel, learn where the screen
+/// changed, let the user choose the frames (`FrameReview`), and hand the choice to the background circuit. Knows nothing
+/// about the bucket: it reports through the closures.
 ///
 /// Measured (spike E, 06/11): `-R` records exactly that rect to our path; SIGINT is a clean stop (exit 0, playable file);
 /// SIGTERM loses the file, so it is never sent. Without Screen Recording permission the child dies silently, with no file.
 final class Recorder {
-    enum Phase { case idle, picking, recording, reading }
+    enum Phase { case idle, picking, recording, reading, reviewing }
 
     enum Outcome {
-        /// Nothing was recorded (Esc or a click in the picker, or ✕).
+        /// Nothing was recorded (Esc or a click in the picker, ✕, or "Discard recording" in the review).
         case cancelled
         /// No Screen Recording permission (checked up front, or the child died without a file).
         case permissionMissing
@@ -28,6 +29,7 @@ final class Recorder {
     private let border = RegionBorder()
     private let pill = RecPillPanel()
     private let reading = RecPillPanel()
+    private let review = FrameReview()
 
     // Hooks set by the StatusController.
     /// Before anything shows: every other Bucket window goes off screen, the companion steps aside.
@@ -46,6 +48,11 @@ final class Recorder {
     private var startedAt = Date()
     private var limit: Int?
     private var frontBundleId: String?
+    private var frontApp: NSRunningApplication?
+    /// The dragged region in AppKit coordinates: the review opens on its screen.
+    private var regionRect = CGRect.zero
+    /// The raw .mov while the review is open (deleted if Bucket quits meanwhile).
+    private var reviewing: URL?
     private var timer: Timer?
     private var stopping = false
     private var cancelling = false
@@ -60,6 +67,8 @@ final class Recorder {
         // Quitting Bucket must not leave a recording nobody can stop.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             if let pid = self?.process?.processIdentifier, self?.process?.isRunning == true { kill(pid, SIGINT) }
+            // Unredacted screen content: it does not wait in the temporary folder for a review that will never come back.
+            if let file = self?.reviewing { try? FileManager.default.removeItem(at: file) }
         }
     }
 
@@ -78,18 +87,21 @@ final class Recorder {
 
     // MARK: ⌘⇧6
 
-    /// The shortcut: idle → pick a region and record; recording → stop. While picking or reading it does nothing (Esc cancels the pick).
+    /// The shortcut: idle → pick a region and record; recording → stop; reviewing → the review to the front. While picking or
+    /// reading it does nothing (Esc cancels the pick).
     func toggle() {
         switch phase {
         case .idle: begin()
         case .recording: stop()
+        case .reviewing: review.raise()
         case .picking, .reading: break
         }
     }
 
     private func begin() {
         guard permissionGranted() else { finished(.permissionMissing); return }
-        frontBundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        frontApp = NSWorkspace.shared.frontmostApplication
+        frontBundleId = frontApp?.bundleIdentifier
         set(.picking)
         willPick()
         CATransaction.flush()
@@ -111,6 +123,7 @@ final class Recorder {
     private func launch(_ rect: CGRect, on screen: NSScreen) {
         let mainHeight = (NSScreen.screens.first ?? screen).frame.height
         region = RecordingRegion.screencaptureRect(rect, mainHeight: mainHeight)
+        regionRect = rect
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("bucket-rec-\(UUID().uuidString).mov")
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -220,24 +233,68 @@ final class Recorder {
         // Died on its own (nobody asked it to stop) but left a file: it is still a recording.
         if !stopping { elapsedAtStop = elapsed; showReading(seconds: elapsedAtStop) }
         set(.reading)
-        let region = region, startedAt = startedAt, limit = limit, byLimit = stoppedByLimit
-        let ocr = OCRSetting.enabled && !PasswordManagers.contains(frontBundleId)
-        let library = library
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try RecordingProcessor.process(captured: file, region: region, startedAt: startedAt, ocr: ocr, library: library) }
+            let result = Result { try RecordingProcessor.analyze(file) }
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self else { try? FileManager.default.removeItem(at: file); return }
                 self.reading.close()
-                self.set(.idle)
                 switch result {
-                case .success(let shot): self.finished(.recorded(shot, stoppedAtLimit: byLimit ? limit : nil))
-                case .failure(let error):
-                    // The raw video is unredacted screen content: it does not stay behind in the temporary folder.
-                    try? FileManager.default.removeItem(at: file)
-                    NSLog("Bucket: could not process the recording: \(error.localizedDescription)")
-                    self.finished(.failed(error.localizedDescription))
+                case .success(let analysis): self.openReview(file, analysis)
+                case .failure(let error): self.failed(file, error)
                 }
             }
         }
+    }
+
+    // MARK: Review
+
+    private func openReview(_ file: URL, _ analysis: RecordingAnalysis) {
+        set(.reviewing)
+        reviewing = file
+        let screen = NSScreen.screens.first { $0.frame.intersects(regionRect) } ?? NSScreen.main
+        let aspect = region.h > 0 ? CGFloat(region.w) / CGFloat(region.h) : 16 / 10
+        review.show(video: file, analysis: analysis, aspect: aspect, on: screen, previousApp: frontApp) { [weak self] decision in
+            self?.decided(decision, file: file, duration: analysis.duration)
+        }
+    }
+
+    private func decided(_ decision: FrameReview.Decision, file: URL, duration: Double) {
+        reviewing = nil
+        switch decision {
+        case .discard:
+            try? FileManager.default.removeItem(at: file)
+            set(.idle)
+            finished(.cancelled)
+        case .keep(let times, let chosenByUser):
+            set(.reading)
+            showReading(seconds: elapsedAtStop)
+            let region = region, startedAt = startedAt, limit = limit, byLimit = stoppedByLimit
+            let ocr = OCRSetting.enabled && !PasswordManagers.contains(frontBundleId)
+            let library = library
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let result = Result {
+                    try RecordingProcessor.commit(captured: file, times: times, duration: duration, region: region, startedAt: startedAt,
+                                                  ocr: ocr, chosenByUser: chosenByUser, library: library)
+                }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.reading.close()
+                    switch result {
+                    case .success(let shot):
+                        self.set(.idle)
+                        self.finished(.recorded(shot, stoppedAtLimit: byLimit ? limit : nil))
+                    case .failure(let error): self.failed(file, error)
+                    }
+                }
+            }
+        }
+    }
+
+    private func failed(_ file: URL, _ error: Error) {
+        // The raw video is unredacted screen content: it does not stay behind in the temporary folder.
+        try? FileManager.default.removeItem(at: file)
+        NSLog("Bucket: could not process the recording: \(error.localizedDescription)")
+        set(.idle)
+        finished(.failed(error.localizedDescription))
     }
 }
