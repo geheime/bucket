@@ -207,11 +207,11 @@ public struct FrameSelection: Equatable {
     /// The sample on screen.
     public private(set) var cursor: Int
 
-    /// Starts on the automatic choice, at its first frame.
+    /// Starts empty, at the first sample: the user chooses. "Automatic" fills in Bucket's choice when they want it.
     public init(_ analysis: RecordingAnalysis) {
         self.analysis = analysis
-        self.chosen = Set(analysis.automatic)
-        self.cursor = analysis.automatic.first ?? 0
+        self.chosen = []
+        self.cursor = 0
     }
 
     public var count: Int { analysis.times.count }
@@ -285,7 +285,8 @@ public enum FrameReviewCopy {
     public static let drop = L("Remove this moment", "Quitar este momento")
     public static let full = L("\(RecordingConfig.maxChosenFrames) frames at most", "\(RecordingConfig.maxChosenFrames) frames como máximo")
     public static let timelineHint = L("height = how much the screen changes · drag to look", "altura = cuánto cambia la pantalla · arrastra para buscar")
-    public static let empty = L("No frames chosen: pick at least one.", "Ningún frame elegido: elige al menos uno.")
+    public static let empty = L("Nothing chosen yet: Space chooses the frame on screen, or Automatic lets Bucket choose.",
+                                "Nada elegido todavía: Espacio elige el frame que ves, o Automático deja que elija Bucket.")
     public static let discard = L("Discard recording", "Descartar grabación")
     public static let escHint = L("Esc = automatic", "Esc = automático")
     public static func commit(_ n: Int) -> String {

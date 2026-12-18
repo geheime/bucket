@@ -142,11 +142,13 @@ Cmd+Shift+6 records a region of the screen, so an agent can see what happened an
    cross (✕) throws it away: nothing reaches the bucket. Esc does not cancel while recording, so the app you are
    recording keeps it.
 3. A window opens with the recording: the frame on screen, a timeline whose bars show how much the screen changes,
-   and the frames that will be pasted. Bucket has already chosen the moments where the screen changes (at most 12);
-   change that choice if you want:
+   and the frames that will be pasted. Nothing is chosen yet: you choose.
    - Drag on the timeline, or ← → to step, and **Space** to choose or drop the frame on screen. ⇧← ⇧→ jump between
      chosen frames, and ✕ on a frame in the strip drops it.
-   - **Automatic**, **Every change** (at most 24) or **None** start over from a preset. You can choose up to 24 frames.
+   - **Automatic** lets Bucket choose: the first and the last frame and the moments where the screen changes most (at
+     most 12). It is not random: the same recording always gives the same frames. **Every change** takes every
+     moment where the screen changed (at most 24), **None** clears the choice. You can then add or drop frames by
+     hand, up to 24.
    - **Return** adds your choice to the bucket. **Esc** adds Bucket's automatic choice as it was. **Discard recording**
      throws it away.
 4. Bucket reads the text in the chosen frames locally, and the recording lands in the bucket as **one** item.

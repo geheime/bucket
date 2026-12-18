@@ -7,9 +7,9 @@ All notable changes to Bucket are documented here. The format follows
 
 ### Added
 - **Choose the frames of a recording.** When a recording stops, a window shows it: the frame on screen, a timeline
-  whose bars show how much the screen changes, and the strip of frames that will be pasted. It starts on Bucket's
-  automatic choice. Drag the timeline or step with ← →, Space chooses or drops a frame (up to 24), and the presets
-  Automatic, Every change and None start over. Return adds the choice to the bucket, Esc adds the automatic choice,
+  whose bars show how much the screen changes, and the strip of frames that will be pasted. It opens with nothing
+  chosen. Drag the timeline or step with ← →, Space chooses or drops a frame (up to 24); Automatic fills in Bucket's
+  own choice, Every change takes every change, None clears it. Return adds the choice to the bucket, Esc adds the automatic choice,
   and Discard recording throws it away. Only the chosen frames are saved and read. When the user chose them, the
   json's note tells the agent so.
 

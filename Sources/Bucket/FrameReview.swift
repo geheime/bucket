@@ -4,8 +4,8 @@ import BucketCore
 import SwiftUI
 
 /// The review after a recording stops: the frame on screen, a timeline whose bars say how much the screen changed, and the
-/// strip of chosen frames. Space chooses or drops the frame on screen, ⏎ adds the choice to the bucket, Esc adds the
-/// automatic choice, ← → (or , .) step a sample, ⇧← ⇧→ jump between chosen frames. "Discard recording" throws it away.
+/// strip of chosen frames. It opens with nothing chosen: Space chooses or drops the frame on screen, "Automatic" fills in
+/// Bucket's choice, ⏎ adds the choice to the bucket, Esc adds the automatic choice, ← → (or , .) step a sample, ⇧← ⇧→ jump between chosen frames. "Discard recording" throws it away.
 /// The window is excluded from screen capture like every Bucket window, and gives the focus back when it closes.
 final class FrameReview {
     enum Decision {

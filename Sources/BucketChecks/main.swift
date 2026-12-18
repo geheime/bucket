@@ -2521,7 +2521,9 @@ do {
     check("analysis: automatic, every change and changed agree when nothing is capped", a.automatic == [0, 3, 6, 9, 11] && a.everyChange == a.automatic && a.changed == a.automatic)
 
     var s = FrameSelection(a)
-    check("selection: starts on the automatic choice, at its first frame", s.ordered == a.automatic && s.cursor == 0 && s.preset == .automatic)
+    check("selection: starts empty, at the first sample (manual first)", s.chosen.isEmpty && s.cursor == 0 && !s.canCommit && s.preset == FrameSelection.Preset.none)
+    s.apply(.automatic)
+    check("selection: Automatic fills in Bucket's choice", s.ordered == a.automatic && s.preset == .automatic)
     s.go(4); s.toggle()
     check("selection: Space on a new moment chooses it, and the preset light goes out", s.ordered == [0, 3, 4, 6, 9, 11] && s.preset == nil)
     s.toggle()
@@ -2553,6 +2555,8 @@ do {
     check("analysis: automatic is capped at 12, every change at 24, changed is not", many.automatic.count == RecordingConfig.maxFrames
           && many.everyChange.count == RecordingConfig.maxChosenFrames && many.changed.count == 60)
     var full = FrameSelection(many)
+    full.go(0); full.toggle()
+    check("selection: choosing by hand from empty", full.ordered == [0])
     full.apply(.everyChange)
     full.go((0 ..< 60).first { !full.chosen.contains($0) }!)
     let before = full.chosen
