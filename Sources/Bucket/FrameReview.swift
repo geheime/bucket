@@ -64,8 +64,20 @@ final class FrameReview {
                   event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
             return model.key(event) ? nil : event
         }
+        // Enters like the bucket panel (Motion.Panel.open): opacity 0→1 and scale .98→1, 180 ms outStrong, centered.
+        // Reduce Motion: only the crossfade.
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let enter = reduce ? Motion.Reduced.crossfade : Motion.Panel.open
+        model.entered = reduce
+        panel.alphaValue = 0
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = enter.seconds
+            ctx.timingFunction = enter.curve.timing
+            panel.animator().alphaValue = 1
+        }
+        if !reduce { withAnimation(enter.curve.swiftUI(enter.seconds)) { model.entered = true } }
     }
 
     /// Back to the front (⌘⇧6 while it is open).
@@ -76,21 +88,33 @@ final class FrameReview {
 
     private func finish(_ d: Decision) {
         let done = decided
-        close()
+        close(animated: true)
         done?(d)
     }
 
-    func close() {
+    /// `animated`: fades out (Motion.Panel.close, 120 ms outQuart, opacity only) while "Reading…" takes over at the pointer.
+    /// The window is out of the way at once: no keys, no clicks, focus back to the app the user was in. A new review that
+    /// opens meanwhile is a new window, so it never waits for the fade.
+    func close(animated: Bool = false) {
         if let keys { NSEvent.removeMonitor(keys) }
         keys = nil
         model?.stop()
         model = nil
         decided = nil
         guard let panel else { return }
-        panel.orderOut(nil)
         self.panel = nil
+        panel.ignoresMouseEvents = true
         previousApp?.activate()
         previousApp = nil
+        guard animated else { panel.orderOut(nil); return }
+        let exit = Motion.Panel.close
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = exit.seconds
+            ctx.timingFunction = exit.curve.timing
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+        })
     }
 }
 
@@ -108,6 +132,8 @@ final class FrameReviewModel: ObservableObject, @unchecked Sendable { // main th
     @Published private(set) var thumbs: [Int: NSImage] = [:]
     /// The frame on screen (the previous one stays until the next arrives, so a drag never flashes black).
     @Published private(set) var preview: NSImage?
+    /// False until the window has entered (drives the .98→1 scale).
+    @Published var entered = true
     /// "24 frames at most" shows for a moment after a refused choice.
     @Published private(set) var refused = false
 
@@ -240,6 +266,13 @@ final class FrameReviewModel: ObservableObject, @unchecked Sendable { // main th
 // MARK: Views
 
 private let accent = Color(nsColor: Glyph.accent)
+
+extension Motion.Curve {
+    /// The same cubic-bezier as a SwiftUI animation.
+    func swiftUI(_ seconds: Double) -> Animation {
+        .timingCurve(Double(c1x), Double(c1y), Double(c2x), Double(c2y), duration: seconds)
+    }
+}
 private let mono = Font.system(size: 11, weight: .semibold, design: .monospaced)
 
 private func stamp(_ t: Double) -> String {
@@ -292,6 +325,7 @@ private struct FrameReviewView: View {
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+        .scaleEffect(model.entered ? 1 : Motion.Panel.openScaleFrom)
     }
 }
 
@@ -450,7 +484,8 @@ private struct Strip: View {
                 .padding(.vertical, 4).padding(.horizontal, 2)
             }
             .frame(height: 82)
-            .onChange(of: sel.cursor) { _, c in if sel.chosen.contains(c) { withAnimation { proxy.scrollTo(c, anchor: .center) } } }
+            // No animation: the cursor moves with ← → and the drag, and the strip has to keep up, not trail behind.
+            .onChange(of: sel.cursor) { _, c in if sel.chosen.contains(c) { proxy.scrollTo(c, anchor: .center) } }
         }
     }
 }
