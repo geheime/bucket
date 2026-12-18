@@ -3,10 +3,9 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Background circuit of a recording: the .mov goes into the archive, the frames "where the screen changed" are picked with
-/// AVFoundation, each one is saved (original at full size under `originals/`, deliverable at 640 px), read with Vision on
-/// the FULL-size frame and redacted like a photo, and the sidecar JSON is written last (it is what makes the item exist).
-/// Never call it on the main thread.
+/// Background circuit of a recording, in two passes so the user can choose in between: `analyze` samples the video to learn
+/// where the screen changes, `commit` saves only the chosen moments and moves the .mov into the archive. `process` runs both
+/// with the automatic choice. Never call any of them on the main thread.
 public enum RecordingProcessor {
     public struct Failure: Error, LocalizedError {
         public let message: String
@@ -16,12 +15,45 @@ public enum RecordingProcessor {
     /// One sample of the first pass: a small gray picture and the time AVFoundation really gave us.
     struct Sample { let t: Double; let gray: [UInt8] }
 
+    /// The whole circuit with the automatic choice: what a recording did before the review existed (and the checks use).
     /// - Parameters:
     ///   - tmp: the finished .mov. It is moved into the archive only once everything else worked.
     ///   - ocr: read text (the "Read text in screenshots" switch AND no password manager in front).
     /// - Returns: the item as the bucket will hold it.
     public static func process(captured tmp: URL, region: RecordingSidecar.Region, startedAt: Date, ocr: Bool,
                                library: Library) throws -> Shot {
+        let analysis = try analyze(tmp)
+        return try commit(captured: tmp, times: analysis.automatic.map { analysis.times[$0] }, duration: analysis.duration,
+                          region: region, startedAt: startedAt, ocr: ocr, chosenByUser: false, library: library)
+    }
+
+    /// Pass 1: small gray samples, to learn WHERE it changes. Reads the video, writes nothing.
+    public static func analyze(_ video: URL) throws -> RecordingAnalysis {
+        let asset = AVURLAsset(url: video)
+        let duration = try blocking { try await asset.load(.duration).seconds }
+        guard duration.isFinite, duration > 0 else { throw Failure(message: "The recording has no duration") }
+        let samples = try sample(asset, duration: duration)
+        guard !samples.isEmpty else { throw Failure(message: "No frame could be read from the recording") }
+        return RecordingAnalysis(duration: duration, times: samples.map(\.t),
+                                 distance: { meanDifference(samples[$0].gray, samples[$1].gray) })
+    }
+
+    /// The video's picture size (transform applied), nil if it has no video track.
+    public static func videoSize(_ video: URL) -> CGSize? {
+        guard let track = try? blocking({ try await AVURLAsset(url: video).loadTracks(withMediaType: .video).first }) ?? nil,
+              let (size, transform) = try? blocking({ try await track.load(.naturalSize, .preferredTransform) }) else { return nil }
+        let r = CGRect(origin: .zero, size: size).applying(transform)
+        return CGSize(width: abs(r.width), height: abs(r.height))
+    }
+
+    /// Pass 2: only the chosen moments, at full size. Each one is saved (original at full size under `originals/`,
+    /// deliverable at 640 px), read with Vision on the FULL-size frame and redacted like a photo; then the video moves into
+    /// the archive and the sidecar JSON is written last (it is what makes the item exist).
+    /// - Parameter times: the moments to keep, in seconds (any order; repeats count once). At least one.
+    public static func commit(captured tmp: URL, times: [Double], duration: Double, region: RecordingSidecar.Region, startedAt: Date,
+                              ocr: Bool, chosenByUser: Bool, library: Library) throws -> Shot {
+        let times = Array(Set(times)).sorted()
+        guard !times.isEmpty else { throw Failure(message: "No frame was chosen") }
         let id = Library.makeID(startedAt)
         let day = Library.dayPath(startedAt)
         let fm = FileManager.default
@@ -39,26 +71,15 @@ public enum RecordingProcessor {
         func cleanup() { try? fm.removeItem(at: framesDir); try? fm.removeItem(at: originalsDir) }
 
         do {
-            let asset = AVURLAsset(url: tmp)
-            let duration = try blocking { try await asset.load(.duration).seconds }
-            guard duration.isFinite, duration > 0 else { throw Failure(message: "The recording has no duration") }
-
-            // Pass 1: small gray samples, to decide WHERE it changes.
-            let samples = try sample(asset, duration: duration)
-            guard !samples.isEmpty else { throw Failure(message: "No frame could be read from the recording") }
-            let picked = FramePicker.pick(count: samples.count,
-                                          distance: { meanDifference(samples[$0].gray, samples[$1].gray) },
-                                          threshold: RecordingConfig.changeThreshold, cap: RecordingConfig.maxFrames)
-
-            // Pass 2: only the chosen ones, at full size.
-            let generator = makeGenerator(asset, maxSize: .zero)
+            let generator = makeGenerator(AVURLAsset(url: tmp), maxSize: .zero)
             var frames: [RecordingSidecar.Frame] = []
             var previousText: [String] = []
-            for index in picked {
-                let s = samples[index]
-                let (cg, actual) = try blocking { try await generator.image(at: CMTime(seconds: s.t, preferredTimescale: 600)) }
-                let t = actual.seconds.isFinite ? actual.seconds : s.t
+            var names = Set<String>()
+            for wanted in times {
+                let (cg, actual) = try blocking { try await generator.image(at: CMTime(seconds: wanted, preferredTimescale: 600)) }
+                let t = actual.seconds.isFinite ? actual.seconds : wanted
                 let name = RecordingNames.frameFile(id: id, t: t)
+                guard names.insert(name).inserted else { continue } // two moments that land on the same frame are one
                 let original = originalsDir.appendingPathComponent(name), delivered = framesDir.appendingPathComponent(name)
                 try writePNG(cg, to: original)
                 try shrink(original, to: delivered, width: cg.width, maxWidth: RecordingConfig.deliveredWidth)
@@ -73,7 +94,7 @@ public enum RecordingProcessor {
             // The video goes in, then the json: the json is the commit.
             try fm.moveItem(at: tmp, to: video)
             chmod(video.path, 0o600)
-            let json = RecordingSidecar(video: video.path, durationS: duration, region: region, frames: frames, ocr: ocr)
+            let json = RecordingSidecar(video: video.path, durationS: duration, region: region, frames: frames, ocr: ocr, chosenByUser: chosenByUser)
             try json.encoded().write(to: sidecar, options: .atomic)
             chmod(sidecar.path, 0o600)
         } catch {

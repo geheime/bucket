@@ -141,11 +141,18 @@ Cmd+Shift+6 records a region of the screen, so an agent can see what happened an
 2. The screen outside the region stays dimmed while it records, and a small pill under it shows the time. The stop button, or Cmd+Shift+6 again, ends the recording. The
    cross (✕) throws it away: nothing reaches the bucket. Esc does not cancel while recording, so the app you are
    recording keeps it.
-3. Bucket picks the frames where the screen changes (at most 12), reads the text in them locally, and the recording
-   lands in the bucket as **one** item.
+3. A window opens with the recording: the frame on screen, a timeline whose bars show how much the screen changes,
+   and the frames that will be pasted. Bucket has already chosen the moments where the screen changes (at most 12);
+   change that choice if you want:
+   - Drag on the timeline, or ← → to step, and **Space** to choose or drop the frame on screen. ⇧← ⇧→ jump between
+     chosen frames, and ✕ on a frame in the strip drops it.
+   - **Automatic**, **Every change** (at most 24) or **None** start over from a preset. You can choose up to 24 frames.
+   - **Return** adds your choice to the bucket. **Esc** adds Bucket's automatic choice as it was. **Discard recording**
+     throws it away.
+4. Bucket reads the text in the chosen frames locally, and the recording lands in the bucket as **one** item.
 
 Cmd+V in a terminal pastes the frames in order and then one `.json` with the video path, the duration, the region and,
-for each frame, its time and the text on screen. Claude Code attaches the frames as images and reads the json. Say
+for each frame, its time and the text on screen. When you chose the frames yourself, the json tells the agent so. Claude Code attaches the frames as images and reads the json. Say
 what you want done in your message: the recording has no audio and Bucket does not describe it. In browsers and apps
 only the frames are pasted, as images.
 

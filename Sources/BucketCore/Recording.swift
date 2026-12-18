@@ -8,8 +8,10 @@ public enum RecordingConfig {
     /// Mean absolute difference (0...1) of two small gray thumbnails above which a sample counts as a new moment.
     /// Not measured against real screens yet: the spike's ffmpeg `scene 0.02` is a different metric.
     public static let changeThreshold = 0.01
-    /// A recording never hands the agent more frames than this.
+    /// The automatic choice never hands the agent more frames than this.
     public static let maxFrames = 12
+    /// What the user may choose by hand in the review, and the cap of "Every change".
+    public static let maxChosenFrames = 24
     /// Width cap of the delivered frame; the original is kept at full size and is what OCR reads.
     public static let deliveredWidth = 640
     /// Side of the gray thumbnail used to compare two samples.
@@ -170,6 +172,127 @@ public enum FramePicker {
     }
 }
 
+/// What the first pass learned about a recording: every sample's time and how much the screen changed there. The review
+/// window draws it and `FrameSelection` edits a choice over it. No pictures: those come from the video when they are shown.
+public struct RecordingAnalysis: Equatable {
+    public let duration: Double
+    /// Sample times, in order.
+    public let times: [Double]
+    /// How different each sample is from the one before (0...1); 0 for the first.
+    public let scores: [Double]
+    /// FramePicker's choice, capped at `maxFrames`: what a recording pastes when nobody chooses.
+    public let automatic: [Int]
+    /// "Every change": the same walk, capped at `maxChosenFrames`.
+    public let everyChange: [Int]
+    /// Every sample the walk counted as a new moment, uncapped (the timeline marks them).
+    public let changed: [Int]
+
+    public init(duration: Double, times: [Double], distance: (Int, Int) -> Double) {
+        let n = times.count, t = RecordingConfig.changeThreshold
+        self.duration = duration
+        self.times = times
+        self.scores = (0 ..< n).map { $0 == 0 ? 0 : distance($0 - 1, $0) }
+        self.automatic = FramePicker.pick(count: n, distance: distance, threshold: t, cap: RecordingConfig.maxFrames)
+        self.everyChange = FramePicker.pick(count: n, distance: distance, threshold: t, cap: RecordingConfig.maxChosenFrames)
+        self.changed = FramePicker.pick(count: n, distance: distance, threshold: t, cap: .max)
+    }
+}
+
+/// The review after a recording: which samples go to the bucket, and which one is on screen. Pure, so the checks drive it.
+public struct FrameSelection: Equatable {
+    public enum Preset: CaseIterable { case automatic, everyChange, none }
+
+    public let analysis: RecordingAnalysis
+    public private(set) var chosen: Set<Int>
+    /// The sample on screen.
+    public private(set) var cursor: Int
+
+    /// Starts on the automatic choice, at its first frame.
+    public init(_ analysis: RecordingAnalysis) {
+        self.analysis = analysis
+        self.chosen = Set(analysis.automatic)
+        self.cursor = analysis.automatic.first ?? 0
+    }
+
+    public var count: Int { analysis.times.count }
+    /// Chosen samples in time order: the order they are pasted in.
+    public var ordered: [Int] { chosen.sorted() }
+    public var orderedTimes: [Double] { ordered.map { analysis.times[$0] } }
+    public var isCursorChosen: Bool { chosen.contains(cursor) }
+    public var isFull: Bool { chosen.count >= RecordingConfig.maxChosenFrames }
+    /// Zero frames would make an item with nothing to show or paste: the button waits for one.
+    public var canCommit: Bool { !chosen.isEmpty }
+
+    public func indices(_ preset: Preset) -> [Int] {
+        switch preset {
+        case .automatic: return analysis.automatic
+        case .everyChange: return analysis.everyChange
+        case .none: return []
+        }
+    }
+
+    /// The preset the choice equals right now, if any (the segmented control lights it).
+    public var preset: Preset? { Preset.allCases.first { Set(indices($0)) == chosen } }
+
+    public mutating func apply(_ preset: Preset) { chosen = Set(indices(preset)) }
+
+    /// Chooses or drops the sample on screen. False when it would go past `maxChosenFrames` (nothing changes).
+    @discardableResult public mutating func toggle() -> Bool {
+        if chosen.remove(cursor) != nil { return true }
+        guard !isFull, count > 0 else { return false }
+        chosen.insert(cursor)
+        return true
+    }
+
+    public mutating func remove(_ i: Int) { chosen.remove(i) }
+
+    public mutating func go(_ i: Int) { if count > 0 { cursor = min(max(0, i), count - 1) } }
+
+    public mutating func step(_ delta: Int) { go(cursor + delta) }
+
+    /// Jumps to the chosen frame before or after the cursor (wraps nothing: at the ends it stays).
+    public mutating func jumpChosen(_ forward: Bool) {
+        if let i = forward ? ordered.first(where: { $0 > cursor }) : ordered.last(where: { $0 < cursor }) { cursor = i }
+    }
+
+    /// The sample nearest to `fraction` (0...1) of the duration: the timeline's drag.
+    public mutating func seek(fraction: Double) {
+        guard count > 0 else { return }
+        let t = min(1, max(0, fraction)) * analysis.duration
+        var best = 0
+        for (i, s) in analysis.times.enumerated() where abs(s - t) < abs(analysis.times[best] - t) { best = i }
+        cursor = best
+    }
+
+    /// Where a sample sits on the timeline, 0...1.
+    public func position(_ i: Int) -> Double {
+        analysis.duration > 0 ? min(1, max(0, analysis.times[i] / analysis.duration)) : 0
+    }
+}
+
+/// The review window's copy.
+public enum FrameReviewCopy {
+    public static func title(_ duration: Double) -> String { L("Recording \(RecordingClock.format(duration))", "Grabación \(RecordingClock.format(duration))") }
+    public static let subtitle = L("choose the moments to paste", "elige qué momentos se pegan")
+    public static func preset(_ p: FrameSelection.Preset, _ n: Int) -> String {
+        switch p {
+        case .automatic: return L("Automatic (\(n))", "Automático (\(n))")
+        case .everyChange: return L("Every change (\(n))", "Cada cambio (\(n))")
+        case .none: return L("None", "Ninguno")
+        }
+    }
+    public static let choose = L("Choose this moment", "Elegir este momento")
+    public static let drop = L("Remove this moment", "Quitar este momento")
+    public static let full = L("\(RecordingConfig.maxChosenFrames) frames at most", "\(RecordingConfig.maxChosenFrames) frames como máximo")
+    public static let timelineHint = L("height = how much the screen changes · drag to look", "altura = cuánto cambia la pantalla · arrastra para buscar")
+    public static let empty = L("No frames chosen: pick at least one.", "Ningún frame elegido: elige al menos uno.")
+    public static let discard = L("Discard recording", "Descartar grabación")
+    public static let escHint = L("Esc = automatic", "Esc = automático")
+    public static func commit(_ n: Int) -> String {
+        n == 1 ? L("Add 1 frame to the bucket", "Echar 1 frame al cubo") : L("Add \(n) frames to the bucket", "Echar \(n) frames al cubo")
+    }
+}
+
 /// The recording's sidecar JSON: what the agent reads after the frames.
 public struct RecordingSidecar: Codable, Equatable {
     public struct Region: Codable, Equatable {
@@ -187,7 +310,10 @@ public struct RecordingSidecar: Codable, Equatable {
     public static let kind = "bucket.recording"
     /// Sent to the agent as the first field of the JSON. English, fixed.
     public static let note = "Screen recording captured with Bucket. Frames are the moments where the screen changed, in order; 'text' is on-screen text read locally (OCR). No audio. The user's message says what to do with it."
-    public static let noteOCROff = note + " Text reading was off for this recording, so 'text' is empty."
+    /// The user picked the frames in the review: they are what matters, not necessarily every change.
+    public static let noteChosen = "Screen recording captured with Bucket. Frames are the moments the user chose, in order; 'text' is on-screen text read locally (OCR). No audio. The user's message says what to do with it."
+    public static let ocrOffSuffix = " Text reading was off for this recording, so 'text' is empty."
+    public static let noteOCROff = note + ocrOffSuffix
 
     public var kind: String
     public var note: String
@@ -198,9 +324,9 @@ public struct RecordingSidecar: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey { case kind, note, video, durationS = "duration_s", region, frames }
 
-    public init(video: String, durationS: Double, region: Region, frames: [Frame], ocr: Bool) {
+    public init(video: String, durationS: Double, region: Region, frames: [Frame], ocr: Bool, chosenByUser: Bool = false) {
         self.kind = RecordingSidecar.kind
-        self.note = ocr ? RecordingSidecar.note : RecordingSidecar.noteOCROff
+        self.note = (chosenByUser ? RecordingSidecar.noteChosen : RecordingSidecar.note) + (ocr ? "" : RecordingSidecar.ocrOffSuffix)
         self.video = video
         self.durationS = (durationS * 10).rounded() / 10
         self.region = region
