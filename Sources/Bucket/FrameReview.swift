@@ -44,7 +44,9 @@ final class FrameReview {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        panel.isMovableByWindowBackground = true
+        // Not by its background: a drag on the timeline would move the window instead of the playhead. Only the top band
+        // (`WindowDragArea`) moves it, like a title bar.
+        panel.isMovableByWindowBackground = false
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.level = .floating
@@ -253,11 +255,14 @@ private struct FrameReviewView: View {
         let sel = model.selection
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(FrameReviewCopy.title(model.analysis.duration)).font(.system(size: 15, weight: .semibold))
-                + Text(" · " + FrameReviewCopy.subtitle).foregroundColor(.secondary)
+                (Text(FrameReviewCopy.title(model.analysis.duration)).font(.system(size: 15, weight: .semibold))
+                 + Text(" · " + FrameReviewCopy.subtitle).foregroundColor(.secondary))
+                    .overlay(WindowDragArea())
                 Spacer()
                 PresetPicker(model: model)
             }
+            // The whole band, margins included, is the handle; the presets sit on top and keep their clicks.
+            .background(WindowDragArea().padding(EdgeInsets(top: -16, leading: -18, bottom: -6, trailing: -18)))
             Preview(model: model)
             Timeline(model: model).frame(height: 56).padding(.horizontal, 4)
             HStack {
@@ -288,6 +293,15 @@ private struct FrameReviewView: View {
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
     }
+}
+
+/// Drags the window, and nothing else does: the review's title bar.
+private struct WindowDragArea: NSViewRepresentable {
+    final class Handle: NSView {
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    }
+    func makeNSView(context: Context) -> NSView { Handle() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 private struct Keycap: View {
