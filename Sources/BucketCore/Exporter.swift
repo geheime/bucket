@@ -120,9 +120,14 @@ public struct CopiedText: Equatable {
 public enum PasteIntent {
     public static let clickWindow: TimeInterval = 0.4
 
-    public static func counts(commandDown: Bool, optionDown: Bool, secondsSinceClick: TimeInterval) -> Bool {
-        if commandDown { return true }
-        return !optionDown && secondsSinceClick >= 0 && secondsSinceClick < clickWindow
+    /// Right after an app comes to the front, what brought it there is not a paste: Photoshop reads the image as it
+    /// activates, 0.13 s after the click on its window, and that emptied the bucket (log 2026-12-20). Inside
+    /// `activationWindow` a click never counts (a menu paste takes longer) and Cmd counts only with a key after the activation.
+    public static func counts(commandDown: Bool, optionDown: Bool, secondsSinceClick: TimeInterval,
+                              secondsSinceActivation: TimeInterval = .infinity, secondsSinceKeyDown: TimeInterval = .infinity) -> Bool {
+        let arriving = secondsSinceActivation < activationWindow
+        if commandDown { return !arriving || secondsSinceKeyDown < secondsSinceActivation }
+        return !arriving && !optionDown && secondsSinceClick >= 0 && secondsSinceClick < clickWindow
     }
 
     /// Right after an app comes to the front the file URL can be read with no paste (the bucket is staged again for that
@@ -177,13 +182,14 @@ private final class PasteGate {
     func requested(_ type: NSPasteboard.PasteboardType) {
         let i = intent()
         let counts: Bool
+        let since = sinceActivation()
         if type == .fileURL {
-            let since = sinceActivation()
             counts = PasteIntent.countsFileURL(commandDown: i.command, secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
             pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public) (file url): cmd \(i.command, privacy: .public) since activation \(since, format: .fixed(precision: 2), privacy: .public) s, since key \(i.sinceKeyDown, format: .fixed(precision: 2), privacy: .public) s")
         } else {
-            counts = PasteIntent.counts(commandDown: i.command, optionDown: i.option, secondsSinceClick: i.sinceClick)
-            pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public): cmd \(i.command, privacy: .public) opt \(i.option, privacy: .public) since click \(i.sinceClick, format: .fixed(precision: 2), privacy: .public) s")
+            counts = PasteIntent.counts(commandDown: i.command, optionDown: i.option, secondsSinceClick: i.sinceClick,
+                                        secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
+            pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public): cmd \(i.command, privacy: .public) opt \(i.option, privacy: .public) since click \(i.sinceClick, format: .fixed(precision: 2), privacy: .public) s, since activation \(since, format: .fixed(precision: 2), privacy: .public) s, since key \(i.sinceKeyDown, format: .fixed(precision: 2), privacy: .public) s")
         }
         defer { if let onRequest { DispatchQueue.main.async(execute: onRequest) } } // runs after the unlock below
         lock.lock()
