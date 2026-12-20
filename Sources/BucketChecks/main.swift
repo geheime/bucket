@@ -2530,6 +2530,53 @@ do {
         check("gate: requests in a loop stop restaging after the cap", restages <= Exporter.maxRestagesPerSecond + 1 && restages > 0)
         check("gate: the bucket was never taken by all that", pasted == 0)
     }
+    // A burst of reads (Photoshop, 2026-12-20) spends the promise: served, not a paste, and over the cap. It has to come back.
+    let wait = { (s: TimeInterval) in RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+    let burst = { for _ in 0 ..< 12 { _ = pb.data(forType: .png); wait(0.01) } }
+    let shots = [fakeShot("a", path: png.path)]
+    func stageAndSpend() {
+        wait(1.05) // the cap counts the last second
+        pasted = 0
+        ex.pasteIntent = { (false, false, 99, 99) }
+        ex.stage(shots, mode: .app) { pasted += 1 }
+        burst()
+    }
+
+    stageAndSpend()
+    ex.pasteIntent = { (true, false, 99, 0.01) } // Cmd+V
+    var mark = pb.changeCount
+    ex.appActivated()
+    check("spent: another app in front puts the promise back, same paste mode", pb.changeCount > mark && ex.isStaged)
+    _ = pb.data(forType: .png); wait(0.05)
+    _ = pb.data(forType: .png); wait(0.05)
+    check("spent: the paste after it counts, once", pasted == 1)
+    mark = pb.changeCount
+    ex.appActivated(); wait(Exporter.spentRetryDelay + 0.2)
+    check("spent: nothing goes back after a counted paste", pb.changeCount == mark)
+
+    stageAndSpend()
+    mark = pb.changeCount
+    wait(Exporter.spentRetryDelay + 0.3)
+    check("spent: same app in front, the promise goes back after a quiet second", pb.changeCount > mark && ex.isStaged)
+    burst()
+    mark = pb.changeCount
+    wait(Exporter.spentRetryDelay + 0.3)
+    check("spent: only one retry until an app comes to the front", pb.changeCount == mark)
+    ex.appActivated()
+    check("spent: after the retry, an activation still puts it back", pb.changeCount > mark)
+    check("spent: none of the bursts took the bucket", pasted == 0)
+
+    stageAndSpend()
+    pb.clearContents(); pb.setString("mine", forType: .string)
+    ex.appActivated(); wait(Exporter.spentRetryDelay + 0.2)
+    check("spent: what the user copied meanwhile stays", pb.string(forType: .string) == "mine")
+
+    stageAndSpend()
+    ex.unstage()
+    mark = pb.changeCount
+    ex.appActivated(); wait(Exporter.spentRetryDelay + 0.2)
+    check("spent: an emptied bucket does not come back", pb.changeCount == mark && !ex.isStaged)
+
     // something the user copied is never replaced by a restage
     ex.stage([fakeShot("a", path: png.path)], mode: .browser) { pasted += 1 }
     _ = pb.data(forType: .png)
