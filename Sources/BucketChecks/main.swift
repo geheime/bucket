@@ -2543,7 +2543,7 @@ do {
     }
 
     stageAndSpend()
-    ex.pasteIntent = { (true, false, 99, 0.01) } // Cmd+V
+    ex.pasteIntent = { (true, false, 99, 0) } // Cmd+V
     var mark = pb.changeCount
     ex.appActivated()
     check("spent: another app in front puts the promise back, same paste mode", pb.changeCount > mark && ex.isStaged)
@@ -2576,6 +2576,20 @@ do {
     mark = pb.changeCount
     ex.appActivated(); wait(Exporter.spentRetryDelay + 0.2)
     check("spent: an emptied bucket does not come back", pb.changeCount == mark && !ex.isStaged)
+
+    // Coming to an app is not a paste: Photoshop reads the image as it activates (log 2026-12-20, 10:38:21).
+    func readOnArrival(_ intent: @escaping () -> (command: Bool, option: Bool, sinceClick: TimeInterval, sinceKeyDown: TimeInterval)) -> Int {
+        wait(1.05)
+        pasted = 0
+        ex.pasteIntent = intent
+        ex.stage(shots, mode: .app) { pasted += 1 }
+        ex.appActivated()
+        _ = pb.data(forType: .png); wait(0.05)
+        return pasted
+    }
+    check("arrival: the click that brought the app to the front is not a paste", readOnArrival { (false, false, 0.13, 2) } == 0)
+    check("arrival: the Cmd+Tab that brought the app to the front is not a paste", readOnArrival { (true, false, 99, 0.2) } == 0)
+    check("arrival: a Cmd+V right after it is", readOnArrival { (true, false, 99, 0) } == 1)
 
     // something the user copied is never replaced by a restage
     ex.stage([fakeShot("a", path: png.path)], mode: .browser) { pasted += 1 }
