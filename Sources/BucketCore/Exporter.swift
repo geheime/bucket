@@ -260,8 +260,18 @@ public final class Exporter {
     private var clipboardTimer: DispatchSourceTimer?
     private var textReturn: DispatchWorkItem?
     private var restageTimes: [Date] = []
-    /// At most this many fresh promises per second: if something keeps asking, the loop stops (the bucket stays loaded: fail safe).
+    /// At most this many fresh promises per second: if something keeps asking, the loop stops and the promise is left `spent`.
     public static let maxRestagesPerSecond = 5
+
+    /// A promise left spent by a burst of reads goes back once, this long after the last request, if no app comes to the front.
+    public static let spentRetryDelay: TimeInterval = 1
+    /// The clipboard holds data already served and no fresh promise went back (the cap). macOS answers the next paste from
+    /// that copy without asking, so the bucket would stay loaded after every Cmd+V: Photoshop reads the clipboard in
+    /// bursts when it comes to the front, and the pastes in the Rex terminal after it were never seen (log 2026-12-20).
+    private var spent = false
+    private var spentRetry: DispatchWorkItem?
+    /// One retry per activation: an app that reads the clipboard every time it changes would keep it going forever.
+    private var spentRetryUsed = false
 
     /// `pasteboard` is injectable so checks never touch the real clipboard.
     public init(library: Library, pasteboard: NSPasteboard = .general) {
@@ -269,14 +279,25 @@ public final class Exporter {
         self.pasteboard = pasteboard
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.lastActivation = Date()
+            self?.appActivated()
         }
+    }
+
+    /// An app came to the front (public for the checks). A spent promise goes back now, whatever the app's paste mode:
+    /// two apps of the same kind (Photoshop, Rex) share the layout, so the app switch alone would not stage it again.
+    public func appActivated() {
+        lastActivation = Date()
+        spentRetryUsed = false
+        guard spent else { return }
+        restageTimes = [] // the burst was the other app's
+        restoreSpentPromise("an app came to the front")
     }
 
     deinit {
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         clipboardTimer?.cancel()
         textReturn?.cancel()
+        spentRetry?.cancel()
     }
 
     /// What a bucket item becomes when pasted: a photo is its png; a recording is its frames in order and then its json
@@ -384,6 +405,8 @@ public final class Exporter {
         gate.onIgnored = { [weak self, weak gate] in self?.promiseServedEarly(gate) }
         gate.onRequest = { [weak self, weak gate] in self?.requestSeen(gate) }
         currentGate = gate
+        clearSpent()
+        spentRetryUsed = false
         stagedAll = all; stagedMode = mode; stagedOnPasted = onPasted
         textReturn?.cancel(); textReturn = nil
         pb.writeObjects(items(for: shots, mode: mode, gate: gate, copied: copiedText?.string))
@@ -433,7 +456,12 @@ public final class Exporter {
     /// A request for the staged data arrived. Once the paste was counted, the text that could not travel with it (browser
     /// and app layouts) goes back on the clipboard, after the requests of that paste have stopped.
     private func requestSeen(_ gate: PasteGate?) {
-        guard let gate, gate === currentGate, gate.hasFired else { return }
+        guard let gate, gate === currentGate else { return }
+        guard gate.hasFired else {
+            if spent { scheduleSpentRetry() } // still asking: the quiet second starts again
+            return
+        }
+        clearSpent()
         stopClipboardWatch()
         guard copiedText != nil else { return }
         if stagedMode == .terminal { copiedText = nil; return } // it went out with the paths
@@ -479,11 +507,44 @@ public final class Exporter {
         restageTimes = restageTimes.filter { now.timeIntervalSince($0) < 1 }
         guard restageTimes.count < Exporter.maxRestagesPerSecond else {
             pasteLog.notice("promise not restaged (too many requests in a second)")
+            spent = true
+            scheduleSpentRetry()
             return
         }
         restageTimes.append(now)
         pasteLog.notice("promise restaged after an ignored request")
+        stageAgain(onPasted)
+    }
+
+    /// The same promise again. Unlike a new `stage`, it does not give the spent promise another retry.
+    private func stageAgain(_ onPasted: @escaping () -> Void) {
+        let used = spentRetryUsed
         stage(stagedAll, mode: stagedMode, onPasted: onPasted)
+        spentRetryUsed = used
+    }
+
+    private func scheduleSpentRetry() {
+        guard !spentRetryUsed else { return }
+        spentRetry?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.spent else { return }
+            self.spentRetryUsed = true
+            self.restoreSpentPromise("the requests stopped")
+        }
+        spentRetry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Exporter.spentRetryDelay, execute: work)
+    }
+
+    /// Never over something the user copied, never after a counted paste.
+    private func restoreSpentPromise(_ reason: String) {
+        guard isStaged, let gate = currentGate, !gate.hasFired, let onPasted = stagedOnPasted else { clearSpent(); return }
+        pasteLog.notice("spent promise restaged (\(reason, privacy: .public))")
+        stageAgain(onPasted)
+    }
+
+    private func clearSpent() {
+        spent = false
+        spentRetry?.cancel(); spentRetry = nil
     }
 
     /// Lays the last batch out again for another front app while the clipboard is still our last write (nobody copied
@@ -516,7 +577,7 @@ public final class Exporter {
     /// The bucket lost shots (removed, cleared, sent to the Desktop): a promise made for the old content must not
     /// paste them. Clears the clipboard only if our promise is still what it holds; anything the user copied since stays.
     public func unstage() {
-        defer { staged = false; lastShots = []; copiedText = nil; stopClipboardWatch() }
+        defer { staged = false; lastShots = []; copiedText = nil; stopClipboardWatch(); clearSpent() }
         guard isStaged else { return }
         // Text the user copied was travelling with the bucket: it goes back as the copy it was, never lost.
         if let text = copiedText { text.write(to: pasteboard) } else { pasteboard.clearContents() }
@@ -527,6 +588,7 @@ public final class Exporter {
         let shots = Exporter.deliverable(all)
         guard !shots.isEmpty else { return }
         staged = false
+        clearSpent()
         copiedText = nil // "Copy batch" is the screenshots, as always: text copied meanwhile is replaced, as it was before
         textReturn?.cancel(); textReturn = nil
         stopClipboardWatch()
