@@ -141,10 +141,19 @@ public enum PasteIntent {
     /// activated; a click does not count for it, because clicking an app to the front is exactly when the menu-check read comes.
     /// A fast Cmd+Tab then Cmd+V lands inside the activation window, so the window alone swallowed real pastes and left the
     /// bucket loaded (Rex terminal, 3 of ~44 Cmd+V, log 2026-12-14); hence the key-down check.
-    public static func countsFileURL(commandDown: Bool, secondsSinceActivation: TimeInterval,
-                                        secondsSinceKeyDown: TimeInterval) -> Bool {
-        commandDown && (secondsSinceActivation >= activationWindow || secondsSinceKeyDown < secondsSinceActivation)
+    ///
+    /// The same rule holds for the PNG in a desktop app. The click rule does not: Photoshop reads the clipboard again every
+    /// half second while the bucket waits, so any click on the canvas looked like Edit > Paste (log 2026-12-20: in 22 hours
+    /// it emptied the bucket twice, both times with no paste). A paste from a menu in these apps leaves the bucket loaded.
+    /// The key must also be recent: Cmd held for something else (a Cmd+click, a zoom) is not a paste.
+    public static func countsInApp(commandDown: Bool, secondsSinceActivation: TimeInterval,
+                                   secondsSinceKeyDown: TimeInterval) -> Bool {
+        commandDown && secondsSinceKeyDown < keyWindow
+            && (secondsSinceActivation >= activationWindow || secondsSinceKeyDown < secondsSinceActivation)
     }
+
+    /// How long after its key a Cmd+V can still be read: 0.01 to 0.06 s measured in the Rex terminal, with room for slow apps.
+    public static let keyWindow: TimeInterval = 0.5
 
     /// The live state: global modifier flags and the time since the last mouse-up and key-down (no permission needed for either).
     public static func current() -> (command: Bool, option: Bool, sinceClick: TimeInterval, sinceKeyDown: TimeInterval) {
@@ -157,13 +166,14 @@ public enum PasteIntent {
 }
 
 /// Fires `onPasted` at most once, and only for a request that `PasteIntent` says is a paste. A file URL read has its own,
-/// stricter rule (`countsFileURL`): desktop apps read it right after activation, before any paste, to validate their Paste menu.
+/// stricter rule (`countsInApp`): desktop apps read it right after activation, before any paste, to validate their Paste menu.
 /// A request that does not count is still served; `onIgnored` fires once so the exporter can put a fresh promise back
 /// (data that was served is cached by the pasteboard, and the real Cmd+V would never ask again).
 private final class PasteGate {
     private let onPasted: () -> Void
     private let intent: () -> (command: Bool, option: Bool, sinceClick: TimeInterval, sinceKeyDown: TimeInterval)
     private let sinceActivation: () -> TimeInterval
+    private let mode: PasteMode
     var onIgnored: (() -> Void)?
     /// Fires on the main queue for every request, counted or not: the exporter waits for the requests of a paste to
     /// stop before it touches the clipboard again (an app that pastes several files asks for them one by one).
@@ -172,20 +182,21 @@ private final class PasteGate {
     private var fired = false
     private var ignoredReported = false
     private let lock = NSLock()
-    init(_ onPasted: @escaping () -> Void,
+    init(_ onPasted: @escaping () -> Void, mode: PasteMode,
          intent: @escaping () -> (command: Bool, option: Bool, sinceClick: TimeInterval, sinceKeyDown: TimeInterval) = PasteIntent.current,
          sinceActivation: @escaping () -> TimeInterval = { .infinity }) {
         self.onPasted = onPasted
         self.intent = intent
         self.sinceActivation = sinceActivation
+        self.mode = mode
     }
     func requested(_ type: NSPasteboard.PasteboardType) {
         let i = intent()
         let counts: Bool
         let since = sinceActivation()
-        if type == .fileURL {
-            counts = PasteIntent.countsFileURL(commandDown: i.command, secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
-            pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public) (file url): cmd \(i.command, privacy: .public) since activation \(since, format: .fixed(precision: 2), privacy: .public) s, since key \(i.sinceKeyDown, format: .fixed(precision: 2), privacy: .public) s")
+        if mode == .app {
+            counts = PasteIntent.countsInApp(commandDown: i.command, secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
+            pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public) (app, \(type.rawValue, privacy: .public)): cmd \(i.command, privacy: .public) since activation \(since, format: .fixed(precision: 2), privacy: .public) s, since key \(i.sinceKeyDown, format: .fixed(precision: 2), privacy: .public) s, v down \(CGEventSource.keyState(.combinedSessionState, key: 9), privacy: .public)")
         } else {
             counts = PasteIntent.counts(commandDown: i.command, optionDown: i.option, secondsSinceClick: i.sinceClick,
                                         secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
@@ -242,7 +253,7 @@ public final class Exporter {
     private var currentGate: PasteGate?
     /// What the gate reads to tell a paste from an app's own read. Injectable so checks can play both.
     public var pasteIntent: () -> (command: Bool, option: Bool, sinceClick: TimeInterval, sinceKeyDown: TimeInterval) = PasteIntent.current
-    /// Seconds since an app last came to the front (see `PasteIntent.countsFileURL`). Injectable for the checks.
+    /// Seconds since an app last came to the front (see `PasteIntent.countsInApp`). Injectable for the checks.
     public lazy var secondsSinceActivation: () -> TimeInterval = { [weak self] in
         guard let at = self?.lastActivation else { return .infinity }
         return Date().timeIntervalSince(at)
@@ -401,13 +412,13 @@ public final class Exporter {
 
     /// Puts the whole bucket on the clipboard as a promise. `onPasted` fires once, the first time something
     /// asks for the data during a paste (normally your ⌘V). A file URL read counts only with Cmd down and not right after an
-    /// app came to the front (`PasteIntent.countsFileURL`); a promise that offers one stays on this Mac (`staysOnThisMac`).
+    /// app came to the front (`PasteIntent.countsInApp`); a promise that offers one stays on this Mac (`staysOnThisMac`).
     public func stage(_ all: [Shot], mode: PasteMode = .terminal, onPasted: @escaping () -> Void) {
         let shots = Exporter.deliverable(all)
         guard !shots.isEmpty else { return }
         let pb = pasteboard
         if Exporter.staysOnThisMac(mode) { pb.prepareForNewContents(with: .currentHostOnly) } else { pb.clearContents() }
-        let gate = PasteGate(onPasted, intent: pasteIntent, sinceActivation: secondsSinceActivation)
+        let gate = PasteGate(onPasted, mode: mode, intent: pasteIntent, sinceActivation: secondsSinceActivation)
         gate.onIgnored = { [weak self, weak gate] in self?.promiseServedEarly(gate) }
         gate.onRequest = { [weak self, weak gate] in self?.requestSeen(gate) }
         currentGate = gate
@@ -563,7 +574,7 @@ public final class Exporter {
         guard !shots.isEmpty else { return false }
         let pb = pasteboard
         pb.clearContents()
-        pb.writeObjects(items(for: shots, mode: mode, gate: PasteGate({}, intent: pasteIntent)))
+        pb.writeObjects(items(for: shots, mode: mode, gate: PasteGate({}, mode: mode, intent: pasteIntent)))
         lastChange = pb.changeCount
         return true
     }

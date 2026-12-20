@@ -1747,7 +1747,7 @@ do {
 
     func fresh() -> (NSPasteboard, Exporter) {
         let pb = NSPasteboard(name: .init("bucket-check-\(UUID())"))
-        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99, 99) } // a real Cmd+V
+        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99, 0.3) } // a real Cmd+V
         return (pb, ex)
     }
     let a = shot("pa"), b = shot("pb"), c = shot("pc")
@@ -2046,7 +2046,7 @@ do {
     func spin() { RunLoop.main.run(until: Date().addingTimeInterval(0.15)) }
     func fresh() -> (NSPasteboard, Exporter) {
         let pb = NSPasteboard(name: .init("bucket-check-relayout-\(UUID())"))
-        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99, 99) } // a real Cmd+V
+        let ex = Exporter(library: library, pasteboard: pb); ex.pasteIntent = { (true, false, 99, 0.3) } // a real Cmd+V
         return (pb, ex)
     }
     let batch = [shot("ra"), shot("rb")]
@@ -2496,12 +2496,13 @@ do {
     check("intent: an app reading the image on its own about a second after a click does not count (Rex, 0.51-1.30 s)", !I.counts(commandDown: false, optionDown: false, secondsSinceClick: 0.51) && !I.counts(commandDown: false, optionDown: false, secondsSinceClick: 0.95))
     check("intent: a recent click with Option down does not count", !I.counts(commandDown: false, optionDown: true, secondsSinceClick: 0.2))
     check("intent: a negative or broken time does not count", !I.counts(commandDown: false, optionDown: false, secondsSinceClick: -1))
-    check("intent: a file url read with Cmd down counts (Cmd+V into T3 Code)", I.countsFileURL(commandDown: true, secondsSinceActivation: 3, secondsSinceKeyDown: 99))
+    check("intent: a file url read with Cmd down counts (Cmd+V into T3 Code)", I.countsInApp(commandDown: true, secondsSinceActivation: 3, secondsSinceKeyDown: 0.05))
     check("intent: a file url read right after an activation does not count, even with Cmd down, when the last key was before it (Cmd+Tab)",
-          !I.countsFileURL(commandDown: true, secondsSinceActivation: 0.2, secondsSinceKeyDown: 0.6) && I.countsFileURL(commandDown: true, secondsSinceActivation: I.activationWindow, secondsSinceKeyDown: 99))
-    check("intent: a fast Cmd+Tab then Cmd+V counts (key after the activation)", I.countsFileURL(commandDown: true, secondsSinceActivation: 0.3, secondsSinceKeyDown: 0.05))
-    check("intent: a file url read without Cmd does not count", !I.countsFileURL(commandDown: false, secondsSinceActivation: .infinity, secondsSinceKeyDown: 0))
-    check("intent: a file url read without Cmd never counts, even with a fresh key", !I.countsFileURL(commandDown: false, secondsSinceActivation: 0.3, secondsSinceKeyDown: 0.05))
+          !I.countsInApp(commandDown: true, secondsSinceActivation: 0.2, secondsSinceKeyDown: 0.4) && I.countsInApp(commandDown: true, secondsSinceActivation: I.activationWindow, secondsSinceKeyDown: 0.05))
+    check("intent: a fast Cmd+Tab then Cmd+V counts (key after the activation)", I.countsInApp(commandDown: true, secondsSinceActivation: 0.3, secondsSinceKeyDown: 0.05))
+    check("intent: in an app, Cmd held with no recent key (Cmd+click, zoom) does not count", !I.countsInApp(commandDown: true, secondsSinceActivation: 5, secondsSinceKeyDown: I.keyWindow))
+    check("intent: a file url read without Cmd does not count", !I.countsInApp(commandDown: false, secondsSinceActivation: .infinity, secondsSinceKeyDown: 0))
+    check("intent: a file url read without Cmd never counts, even with a fresh key", !I.countsInApp(commandDown: false, secondsSinceActivation: 0.3, secondsSinceKeyDown: 0.05))
 
     // An ignored request is served, and a fresh promise goes back so the real paste still asks.
     let root = tempDir(), lib = Library(root: root)
@@ -2589,6 +2590,11 @@ do {
     }
     check("arrival: the click that brought the app to the front is not a paste", readOnArrival { (false, false, 0.13, 2) } == 0)
     check("arrival: the Cmd+Tab that brought the app to the front is not a paste", readOnArrival { (true, false, 99, 0.2) } == 0)
+    ex.secondsSinceActivation = { 0.84 }
+    check("app: a click on the canvas while the app reads on its own is not a paste (Photoshop)", readOnArrival { (false, false, 0.19, 2.59) } == 0)
+    check("app: Cmd held with no recent key is not a paste", readOnArrival { (true, false, 0.1, 2) } == 0)
+    check("app: Cmd+V is", readOnArrival { (true, false, 0.19, 0.04) } == 1)
+    ex.secondsSinceActivation = { 0.1 }
     check("arrival: a Cmd+V right after it is", readOnArrival { (true, false, 99, 0) } == 1)
 
     // something the user copied is never replaced by a restage
