@@ -26,6 +26,19 @@ git add -A && git commit -m "Prepare release 0.2.0"
 
 `scripts/package.sh` refuses to run on a tree with uncommitted changes, so a dirty tree cannot be packaged by accident.
 
+### The signing certificate
+
+Releases are signed with the self-signed certificate "Bucket Local Signing", pinned by its SHA-1 in `scripts/package.sh`
+(expires October 2036). macOS ties the Screen Recording grant to it, so **a different certificate makes every user grant
+the permission again**. The key lives in the maintainer's login keychain, never in this repository or in CI.
+
+- **Back it up:** Keychain Access > login > My Certificates > "Bucket Local Signing" > File > Export Items, as `.p12`
+  with a strong password. Keep the file and the password in different places. Whoever has both can sign an app that
+  macOS takes for Bucket, with the permission users already gave it.
+- **Restore it on another Mac:** double-click the `.p12`, choose the login keychain and type its password.
+
+`package.sh` stops if the certificate is missing. `--ad-hoc` is for other people's builds, never for a release.
+
 ## 1. Create the public repository (once)
 
 ```sh
@@ -60,7 +73,8 @@ Sanity check before publishing:
 
 ```sh
 D=$(mktemp -d) && unzip -q dist/Bucket-0.2.0.zip -d "$D"
-codesign -dv "$D/Bucket.app" 2>&1 | grep -E "Signature|flags"   # Signature=adhoc, flags include runtime
+codesign -dvv "$D/Bucket.app" 2>&1 | grep -E "Authority|flags"   # Authority=Bucket Local Signing, flags include runtime
+codesign -d -r- "$D/Bucket.app" 2>&1 | grep designated            # certificate leaf = H"56266ee3...", never cdhash
 lipo -info "$D/Bucket.app/Contents/MacOS/Bucket"                  # x86_64 arm64
 ls "$D"                                                           # Bucket.app, First launch.txt, integrations
 ```

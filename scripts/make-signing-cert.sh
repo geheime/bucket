@@ -1,7 +1,13 @@
 #!/bin/bash
 # One-time: creates a self-signed "Bucket Local Signing" code signing identity in the login keychain.
-# Remove it any time with: security delete-certificate -c "Bucket Local Signing"
+# For your own builds. NOT for releases: those use one existing certificate, pinned in scripts/package.sh. If it is lost,
+# restore its backup (docs/RELEASING.md); a new one makes everyone grant Screen Recording again.
+# Remove yours with: security delete-certificate -c "Bucket Local Signing" (never on the release Mac without the backup)
 set -euo pipefail
+if [[ "$(security find-identity -p codesigning)" == *'"Bucket Local Signing"'* ]]; then
+  echo '"Bucket Local Signing" is already in the keychain; nothing to do.' >&2
+  exit 0
+fi
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/cert.cnf" <<'CNF'
 [req]

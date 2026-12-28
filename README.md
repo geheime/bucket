@@ -43,10 +43,11 @@ The cask installs the prebuilt app from the latest release into `/Applications` 
 your PATH. It needs no Xcode. Bucket is not notarized, so the first launch needs **Open Anyway** once (see
 "First launch"). The Claude Code skill is in `$(brew --prefix)/Caskroom/bucket/<version>/integrations`.
 
-Bucket does not check for updates. To get a new version, run `brew upgrade --cask bucket`. The new copy has a new
-ad-hoc signature, so macOS may ask for **Open Anyway** and Screen Recording again. If captures stop working, or the menu bar
-icon stays struck through, while Screen Recording looks on, that switch belongs to the old copy: remove Bucket from
-the list with the minus button, reopen Bucket and capture once to grant it again.
+Bucket does not check for updates. To get a new version, run `brew upgrade --cask bucket`. macOS may ask for
+**Open Anyway** again. Up to 0.6.1 every version had a different signature, so the first update from one of those also
+needs Screen Recording again: if captures do nothing, or the menu bar icon stays struck through, while the switch looks
+on, that switch belongs to the old copy. Remove Bucket from the list with the minus button, reopen Bucket and capture
+once. Versions after 0.6.1 share one signing certificate, so the permission carries over from one to the next.
 
 If you installed Bucket earlier with `brew install --formula`, remove that copy first: quit Bucket, run
 `brew uninstall --formula bucket` and `rm ~/Applications/Bucket.app` (the link the formula asked you to make), then
@@ -70,14 +71,14 @@ Safari unzips downloads by itself and deletes the zip, so to check it download t
 ```sh
 git clone https://github.com/geheime/bucket.git
 cd bucket
-scripts/package.sh 0.3.0     # builds, signs ad-hoc, writes dist/Bucket-0.3.0.zip (needs a clean git tree, or --allow-dirty)
+scripts/package.sh 0.3.0 --ad-hoc     # builds, signs ad-hoc, writes the zip in dist/ (needs a clean git tree, or --allow-dirty)
 ```
 
 or just `swift build -c release` and run `.build/release/Bucket`. No third-party dependencies.
 
 ## First launch
 
-**Open an unnotarized app.** Bucket is signed ad-hoc and not notarized by Apple (see Limitations), so macOS blocks it
+**Open an unnotarized app.** Bucket is signed with a self-made certificate and not notarized by Apple (see Limitations), so macOS blocks it
 the first time. Try to open it once, then go to System Settings > Privacy & Security, scroll to the message about
 Bucket and click **Open Anyway**. Or remove the quarantine flag from Terminal:
 
@@ -91,7 +92,7 @@ Check the zip's SHA-256 against the release text first (see Privacy and security
 without it, macOS asks, and Bucket appears in System Settings > Privacy & Security > Screen Recording. Turn it on and
 capture again. Until then the menu bar icon is struck through and a capture shows a pill that takes you to that
 setting; when you come back, the icon clears by itself. If Bucket is not in the list, click + and choose Bucket.app.
-If you switch between the zip and the Homebrew copy, macOS sees a different signature: turn Bucket off and on again in
+If you switch between a release and a copy you built (the Homebrew formula builds one), macOS sees a different signature: turn Bucket off and on again in
 that list (or remove it and add it back), then reopen Bucket.
 
 **Free the Cmd+Shift+4 shortcut.** macOS already owns Cmd+Shift+4 for its own area screenshot. Bucket registers the
@@ -292,8 +293,10 @@ A path with a newline or other control character is not pasted at all. The backs
 against Claude Code. The archive is also treated as untrusted: a JSON file edited by hand cannot make Bucket copy the
 contents of files outside `~/Bucket`.
 
-**Distribution, signing and Gatekeeper.** The release zip is signed ad-hoc with the hardened runtime. That proves
-nothing about who built it: there is no Apple Developer ID and no notarization. The real anchor of trust is building
+**Distribution, signing and Gatekeeper.** The release zip is signed with the hardened runtime and a self-signed
+certificate (ad-hoc up to 0.6.1). It is the same one in every release, so macOS keeps your Screen Recording permission
+when you update. It does not prove who built the app: Apple does not vouch for it, there is no Developer ID and no
+notarization. The real anchor of trust is building
 from source, which has zero dependencies and no network code. If you use the zip:
 
 - Compare its SHA-256 with the one printed **in the text of the GitHub release** (not only the `.sha256` file that

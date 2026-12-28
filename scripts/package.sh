@@ -1,29 +1,35 @@
 #!/bin/bash
-# Packages a release: dist/Bucket-<version>.zip (+ .sha256) with an ad-hoc signed Bucket.app.
+# Packages a release: dist/Bucket-<version>.zip (+ .sha256) with a signed Bucket.app.
 #
-#   scripts/package.sh 0.2.0 [--allow-dirty]
+#   scripts/package.sh 0.2.0 [--allow-dirty] [--ad-hoc]
 #
 # The binary is universal (arm64 + x86_64). Two single-architecture builds are merged with lipo, so it works with only
 # the Command Line Tools (`swift build --arch arm64 --arch x86_64` needs a full Xcode). The zip also carries the
 # Claude Code skill folder (integrations/). The script refuses to package a working tree with uncommitted changes
 # unless --allow-dirty is given, so a release is always built from a commit.
 #
-# Ad-hoc on purpose: this is what anyone can reproduce. The "Bucket Local Signing" identity that scripts/build.sh
-# prefers is the author's own machine only and is never used here. The app is NOT notarized; see README.
+# Releases are signed with one self-signed certificate, always the same, pinned below by its SHA-1. macOS ties the
+# Screen Recording grant to the signature: with a stable certificate the grant survives an update, while an ad-hoc
+# signature is a different app every time (the switch stays on and macOS still says no). Without that key the script
+# stops instead of falling back; --ad-hoc is for anyone building their own zip. The app is NOT notarized; see README.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=""
 ALLOW_DIRTY=0
+AD_HOC=0
+# "Bucket Local Signing". Changing it makes everyone grant Screen Recording again. Backup: docs/RELEASING.md.
+RELEASE_CERT=56266EE3471B6FD82F58A99025B17BA4819F69F4
 for arg in "$@"; do
   case "$arg" in
     --allow-dirty) ALLOW_DIRTY=1 ;;
+    --ad-hoc) AD_HOC=1 ;;
     -*) echo "unknown option: $arg" >&2; exit 2 ;;
     *) if [[ -z "$VERSION" ]]; then VERSION="$arg"; else echo "unexpected argument: $arg" >&2; exit 2; fi ;;
   esac
 done
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
-  echo "usage: scripts/package.sh <version> [--allow-dirty]   (e.g. 0.2.0)" >&2
+  echo "usage: scripts/package.sh <version> [--allow-dirty] [--ad-hoc]   (e.g. 0.2.0)" >&2
   exit 2
 fi
 
@@ -31,6 +37,17 @@ if [[ "$ALLOW_DIRTY" -ne 1 && -n "$(git status --porcelain)" ]]; then
   echo "package: the working tree has uncommitted changes. Commit or stash them, or pass --allow-dirty." >&2
   git status --short >&2
   exit 1
+fi
+
+if [[ "$AD_HOC" -eq 1 ]]; then
+  IDENTITY="-"
+else
+  IDENTITY="$RELEASE_CERT"
+  if [[ "$(security find-identity -p codesigning)" != *"$RELEASE_CERT"* ]]; then
+    echo "package: the release certificate ($RELEASE_CERT) is not in the keychain." >&2
+    echo "  Maintainer: restore it from the backup (docs/RELEASING.md). Anyone else: pass --ad-hoc." >&2
+    exit 1
+  fi
 fi
 
 # Universal binary: one release build per architecture, merged with lipo.
@@ -52,7 +69,11 @@ plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 
 # Hardened runtime (no entitlements needed): library validation on, DYLD_* injection off.
-codesign --force --options runtime --sign - --identifier studio.bast.bucket "$APP"
+codesign --force --options runtime --sign "$IDENTITY" --identifier studio.bast.bucket "$APP"
+codesign --verify --strict "$APP"
+if [[ "$AD_HOC" -eq 0 ]]; then # what macOS compares on an update: same identifier, same certificate
+  codesign --verify -R="identifier \"studio.bast.bucket\" and certificate leaf = H\"$RELEASE_CERT\"" "$APP"
+fi
 
 cp -R integrations "$STAGE/integrations"
 
