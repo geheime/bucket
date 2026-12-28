@@ -162,9 +162,9 @@ Bucket lays out the clipboard for the app in front, and lays it out again when y
 - **Browsers:** one image per screenshot, so web chats get the images themselves.
 - **Any other app**, such as the Claude and ChatGPT desktop apps: each screenshot as a file and as an image.
 
-The bucket empties itself when it can tell that you pasted: in terminals and browsers. Desktop chat apps read the
-clipboard as soon as they come to the front, before you paste, so Bucket cannot tell. There the bucket stays full
-after the paste; clear it from the menu or panel, or paste the same batch in a terminal. If you copy something else,
+The bucket empties itself when it can tell that you pasted. In terminals and browsers that is Cmd+V or a paste from a
+menu. In any other app only Cmd+V counts: many read the clipboard on their own, before you paste, so after a paste from
+a menu the bucket stays full (Opt+Shift+X empties it). If you copy something else,
 Bucket never overwrites it.
 
 The last batch you copied or pasted keeps following the app you switch to, so you can paste the same screenshots

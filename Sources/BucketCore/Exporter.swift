@@ -196,7 +196,7 @@ private final class PasteGate {
         let since = sinceActivation()
         if mode == .app {
             counts = PasteIntent.countsInApp(commandDown: i.command, secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
-            pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public) (app, \(type.rawValue, privacy: .public)): cmd \(i.command, privacy: .public) since activation \(since, format: .fixed(precision: 2), privacy: .public) s, since key \(i.sinceKeyDown, format: .fixed(precision: 2), privacy: .public) s, v down \(CGEventSource.keyState(.combinedSessionState, key: 9), privacy: .public)")
+            pasteLog.notice("gate \(counts ? "counted" : "ignored", privacy: .public) (app, \(type.rawValue, privacy: .public)): cmd \(i.command, privacy: .public) since activation \(since, format: .fixed(precision: 2), privacy: .public) s, since key \(i.sinceKeyDown, format: .fixed(precision: 2), privacy: .public) s")
         } else {
             counts = PasteIntent.counts(commandDown: i.command, optionDown: i.option, secondsSinceClick: i.sinceClick,
                                         secondsSinceActivation: since, secondsSinceKeyDown: i.sinceKeyDown)
