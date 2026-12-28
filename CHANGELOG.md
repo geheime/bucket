@@ -5,6 +5,9 @@ All notable changes to Bucket are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Releases are now signed with one stable certificate instead of a new ad-hoc signature each time, so Screen Recording stays granted when you update. Coming from 0.6.1 or earlier you grant it one last time: if the switch is on and captures do nothing, remove Bucket from the list with the minus button, reopen it and capture once. "Open Anyway" does not change: Bucket is still not notarized.
+
 ## [0.6.1] - 2026-12-28
 
 ### Fixed
